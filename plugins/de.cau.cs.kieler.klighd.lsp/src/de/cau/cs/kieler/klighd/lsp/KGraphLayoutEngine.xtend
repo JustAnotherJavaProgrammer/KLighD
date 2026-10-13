@@ -11,7 +11,7 @@
  * This program and the accompanying materials are made available under the
  * terms of the Eclipse Public License 2.0 which is available at
  * http://www.eclipse.org/legal/epl-2.0.
- *
+ * 
  * SPDX-License-Identifier: EPL-2.0
  */
 package de.cau.cs.kieler.klighd.lsp
@@ -47,19 +47,21 @@ class KGraphLayoutEngine extends ElkLayoutEngine {
      * Stores data for the generation of diagrams.
      */
     @Inject KGraphDiagramState diagramState
-	
-	public static val LOG = Logger.getLogger(KGraphLayoutEngine)
-	
-	override layout(SModelRoot root, Action cause) {
-	    AbstractLanguageServer.addToMainThreadQueue([
-    	    synchronized (diagramState) {
-        	    if (root instanceof SGraph) {
-        	        // The layout is executed on the KGraph, not the SGraph. So get the KGraph belonging to this SGraph from
-        	        // the KGraphContext.
-                    onlyLayoutOnKGraph(root.id)
-    
+
+    public static val LOG = Logger.getLogger(KGraphLayoutEngine)
+
+    override layout(SModelRoot root, Action cause) {
+        AbstractLanguageServer.addToMainThreadQueue([
+            synchronized (diagramState) {
+                if (root instanceof SGraph) {
+                    System.out.println(System.currentTimeMillis + ": Server: layout starting.")
+                    // The layout is executed on the KGraph, not the SGraph. So get the KGraph belonging to this SGraph from
+                    // the KGraphContext.
+                    onlyLayoutOnKGraph((root.id))
+
                     // map layouted KGraph to SGraph
                     KGraphMappingUtil.mapLayout(diagramState.getKGraphToSModelElementMap(root.id))
+                    System.out.println(System.currentTimeMillis + ": Server: layout finished.")
                 }
             }
         ])
@@ -86,8 +88,18 @@ class KGraphLayoutEngine extends ElkLayoutEngine {
         lightDiagramLayoutConfig.options(configurators)
 
         synchronized (kGraphContext.viewModel) {
+
+            System.out.println(System.currentTimeMillis() + ": *****Server[KGraphLayoutEngine]: performLayout started");
             lightDiagramLayoutConfig.performLayout
+            System.out.println(System.currentTimeMillis() +
+                ": *****Server[KGraphLayoutEngine]: performLayout finished");
+
+            System.out.println(System.currentTimeMillis() +
+                ": *****Server[KGraphLayoutEngine]: Prepare Rendering (micro layout 2) started");
             RenderingPreparer.prepareRenderingLayout(kGraphContext.viewModel)
+
+            System.out.println(System.currentTimeMillis() +
+                ": *****Server[KGraphLayoutEngine]: Prepare Rendering (micro layout 2) finished");
         }
     }
 
