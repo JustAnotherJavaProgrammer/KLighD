@@ -1,6 +1,6 @@
 /*
  * KIELER - Kiel Integrated Environment for Layout Eclipse RichClient
- *
+ * 
  * http://rtsys.informatik.uni-kiel.de/kieler
  * 
  * Copyright 2018-2024 by
@@ -11,7 +11,7 @@
  * This program and the accompanying materials are made available under the
  * terms of the Eclipse Public License 2.0 which is available at
  * http://www.eclipse.org/legal/epl-2.0.
- *
+ * 
  * SPDX-License-Identifier: EPL-2.0
  */
 package de.cau.cs.kieler.klighd.lsp
@@ -70,6 +70,7 @@ import org.eclipse.sprotty.SetModelAction
 import org.eclipse.sprotty.UpdateModelAction
 import org.eclipse.sprotty.xtext.LanguageAwareDiagramServer
 import org.eclipse.xtend.lib.annotations.Accessors
+import org.eclipse.sprotty.SNode
 
 /**
  * Diagram server extension adding functionality to special actions needed for handling KGraphs.
@@ -77,36 +78,36 @@ import org.eclipse.xtend.lib.annotations.Accessors
  * @author nre
  */
 class KGraphDiagramServer extends LanguageAwareDiagramServer {
-    
+
     @Inject protected Injector injector
-    
+
     Map<String, ISprottyActionHandler> handlers = new HashMap
-    
-    @Inject 
+
+    @Inject
     protected KGraphDiagramState diagramState
-    
+
     @Inject
     INotificationHandler notificationHandler
-    
+
     /**
      * Indicates if the stored model is a completely new model and should therefore cause a SetModelAction instead of 
      * an eventual UpdateModelAction.
      */
     protected boolean newModel
-    
+
     /**
      * The current root element of the {@link SKGraph}. Stored here during communication with the client.
      */
     protected SModelRoot currentRoot
-    
+
     /**
      * Flag indicating if the images of the current root are updated on the client.
      */
     protected boolean imagesUpdated = false
-    
+
     @Accessors(PUBLIC_GETTER)
     protected Object modelLock = new Object
-    
+
     /**
      * Needed for KeithUpdateModelAction
      * 
@@ -115,14 +116,14 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
     new() {
         super()
         // Create map of registered action kinds and handlers.
-        ServiceLoader.load(ISprottyActionHandler, KlighdDataManager.getClassLoader()).forEach[handler | 
+        ServiceLoader.load(ISprottyActionHandler, KlighdDataManager.getClassLoader()).forEach [ handler |
             val Set<String> kindsSupported = handler.supportedMessages.keySet
             for (kind : kindsSupported) {
                 handlers.put(kind, handler);
             }
         ]
     }
-    
+
     /**
      * Prepares the client side update of the model by processing the potentially needed images on the client. Checks
      * for client-side cached images with the {@link CheckImagesAction}. If the corresponding response to the 
@@ -137,8 +138,8 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
         synchronized (modelLock) {
             currentRoot = newRoot
             if (newRoot !== null) {
-                imagesUpdated =  false
-                
+                imagesUpdated = false
+
                 // image handling
                 val imageData = diagramState.getImageData(newRoot.id)
                 if (imageData === null) {
@@ -147,9 +148,9 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
                     imagesUpdated = true
                 } else {
                     dispatch(new CheckImagesAction(imageData))
-                    // the setOrUpdateModel is then executed after the client confirms it has all images cached.
+                // the setOrUpdateModel is then executed after the client confirms it has all images cached.
                 }
-                
+
                 // Update the diagram options with the current used values on the client.
                 updateDiagramOptions(newRoot.id)
             } else {
@@ -161,7 +162,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             }
         }
     }
-    
+
     /**
      * Updates the diagram options on the client with the values from the currently used view context found under the
      * given URI.
@@ -186,22 +187,23 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             }
         }
     }
-    
+
     /**
      * Packs all data needed to display the layout options in any user interface into a single list of
      * {@link LayoutOptionUIData}.
      * 
      * @param displayedLayoutOptions The layout options that should be displayed. 
      */
-    def calculateLayoutOptionUIData(List<org.eclipse.elk.core.util.Pair<IProperty<?>, List<?>>> displayedLayoutOptions) {
+    def calculateLayoutOptionUIData(
+        List<org.eclipse.elk.core.util.Pair<IProperty<?>, List<?>>> displayedLayoutOptions) {
         val List<LayoutOptionUIData> layoutOptionUIData = new ArrayList
         for (pair : displayedLayoutOptions) {
             var Object first
             var Object second
             if (pair.second instanceof Collection) {
                 val iterator = (pair.second as Collection<?>).iterator
-                first = if (iterator.hasNext) iterator.next else null
-                second = if (iterator.hasNext) iterator.next else null
+                first = if(iterator.hasNext) iterator.next else null
+                second = if(iterator.hasNext) iterator.next else null
             }
 
             val LayoutOptionData optionData = LayoutMetaDataService.instance.getOptionData(pair.first.id)
@@ -216,7 +218,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
         }
         return layoutOptionUIData
     }
-    
+
     override void accept(ActionMessage message) {
         try {
             val clientId = getClientId();
@@ -244,7 +246,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
                         handler.handle(action, clientId, this)
                     } else {
                         // If no handler is registered for this message. Let the default super class handle it.
-                        super.accept(message)  
+                        super.accept(message)
                     }
                 }
             }
@@ -253,7 +255,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             notificationHandler.sendErrorAndThrow(e)
         }
     }
-    
+
     /**
      * Called when a {@link PerformActionAction} is received.
      * Invokes the contained KlighD {@link IAction} on the current {@link KNode KGraph}.
@@ -264,11 +266,11 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             if (currentRoot.getRevision() !== action.revision) {
                 return
             }
-            
+
             val sourceUri = diagramState.getURIString(clientId)
             val kGraphElement = diagramState.getIdToKGraphMap(sourceUri).get(action.KGraphElementId)
             val kRendering = KRenderingIdGenerator.findRenderingById(kGraphElement, action.KRenderingId)
-            
+
             val klighdAction = KlighdDataManager.instance.getActionById(action.actionId)
             val viewer = diagramState.viewer
             val actionContext = new ActionContext(viewer, null, kGraphElement, kRendering)
@@ -280,7 +282,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             }
         }
     }
-    
+
     /**
      * Called when a {@link SetSynthesisAction} is received.
      * Configures this diagram server to use the synthesis given in the message in future runs to generate a diagram
@@ -294,7 +296,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             updateDiagram()
         }
     }
-    
+
     /**
      * Called when a {@link CheckedImagesAction} is received.
      * Tells the server that the images on the client have been checked if they are cached and requests any non-cached
@@ -312,12 +314,9 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
                     try {
                         val bundle = notCached.key
                         val path = notCached.value
-                        val InputStream imageStream =
-                            if (platformIsRunning) {
+                        val InputStream imageStream = if (platformIsRunning) {
                                 // If the platform is running, the image can be found in the bundle under the resource path.
-                                Platform.getBundle(bundle)
-                                    ?.getResource(path)
-                                    ?.openStream
+                                Platform.getBundle(bundle)?.getResource(path)?.openStream
                             } else {
                                 // In the jar or plain Java application case, the bundle is ignored and the file path
                                 // is searched on the classpath directly
@@ -333,11 +332,8 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
                                 imageStream.close
                             }
                         } else {
-                            throw new FileNotFoundException("The image for bundle "
-                                + bundle
-                                + " and path "
-                                + path
-                                + " has not been found.")
+                            throw new FileNotFoundException("The image for bundle " + bundle + " and path " + path +
+                                " has not been found.")
                         }
                     } catch (Exception e) {
                         // Do not re-throw the exception here, we can still show the diagram, just without the images.
@@ -352,7 +348,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             setOrUpdateModel
         }
     }
-    
+
     /**
      * Called when a {@link ClientColorPreferencesAction} is received.
      * Tells the server that the client has new color preferences available that should be considered.
@@ -362,7 +358,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
         val foregroundColor = LSPUtil.parseColor(action.clientColorPreferences.foreground)
         val backgroundColor = LSPUtil.parseColor(action.clientColorPreferences.background)
         val highlightColor = LSPUtil.parseColor(action.clientColorPreferences.highlight)
-        
+
         val colorPreferences = new ColorPreferences(kind, foregroundColor, backgroundColor, highlightColor)
         synchronized (diagramState) {
             diagramState.colorPreferences = colorPreferences
@@ -381,7 +377,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
         updateDiagram()
         return
     }
-    
+
     /**
      * Called when a {@link RefreshLayoutAction} is received.
      * Tells the server that the diagram layout should be refreshed.
@@ -390,32 +386,44 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
         updateLayout()
         return
     }
-    
-    protected def handle(RequestDiagramPieceAction action) {  
-        
+
+    protected def handle(RequestDiagramPieceAction action) {
+
         synchronized (diagramState) {
             if (diagramState.getDiagramPieceRequestManager(this.sourceUri) === null) {
                 // can't handle these requests if we are using recursive generation method
                 dispatch(new RejectAction())
                 return
             }
-            
+
             // TODO: handle images incrementally
             val diagramUpdater = diagramLanguageServer.diagramUpdater
             if (diagramUpdater instanceof KGraphDiagramUpdater) {
-                val piece = diagramUpdater.getNextDiagramPiece(this, action)
+                var piece = diagramUpdater.getNextDiagramPiece(this, action)
                 if (piece !== null) {
-                    dispatch(new SetDiagramPieceAction(piece))
+                    while (piece !== null) {
+                        dispatch(new SetDiagramPieceAction(piece))
+                        for (child : piece.children) {
+                            if (child instanceof SNode) {
+                                diagramUpdater.requestDiagramPiece(
+                                    this,
+                                    new RequestDiagramPieceAction(child.id)
+                                )
+                            }
+                        }
+                        Thread.sleep(100);
+                        piece = diagramUpdater.getNextDiagramPiece(this, null);
+                    }
                 } else {
                     dispatch(new RejectAction())
                 }
-                
+
             } else {
                 throw new IllegalStateException("The diagramUpdater was not initialized correctly")
-            }        
+            }
         }
     }
-    
+
     /**
      * Selects the SGraph elements mapped by the given selectable KGraph elements.
      * 
@@ -423,27 +431,27 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
      */
     def void selectElements(List<EObject> toBeSelected) {
         val toBeSelectedSModelElementIDs = newArrayList
-        
-        synchronized(diagramState) {
+
+        synchronized (diagramState) {
             val map = diagramState.getKGraphToSModelElementMap(diagramState.getURIString(clientId))
             toBeSelected.forEach [
                 val sModelElement = map.get(it)
                 if (sModelElement instanceof SModelElement) {
                     toBeSelectedSModelElementIDs.add(sModelElement.id)
                 }
-                
+
             ]
         }
         // Deselect all elements first, so only the new elements are selected now.
         val deselectAllAction = new SelectAllAction
         deselectAllAction.select = false
         dispatch(deselectAllAction)
-        
+
         val selectAction = new SelectAction
         selectAction.selectedElementsIDs = toBeSelectedSModelElementIDs
         dispatch(selectAction)
     }
-    
+
     /**
      * Updates the current diagram.
      */
@@ -457,7 +465,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             }
         }
     }
-    
+
     /**
      * Updates the layout of the current diagram.
      */
@@ -471,7 +479,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             }
         }
     }
-    
+
     /**
      * Initializes the stored options in this diagram server. Usable if a diagram server is created by something other
      * than a {@link SetModelAction}.
@@ -483,21 +491,24 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             setOptions(options)
         }
     }
-    
+
     /** Sets or updates the {@code currentRoot} as the model. */
     protected def void setOrUpdateModel() {
-        System.out.println(System.currentTimeMillis + ": Server[KGraphDiagramServer]: setOrUpdateModel starting (images and texts are updated).")
+        System.out.println(System.currentTimeMillis +
+            ": Server[KGraphDiagramServer]: setOrUpdateModel starting (images and texts are updated).")
         if (newModel) {
-            setModel(currentRoot)                
+            setModel(currentRoot)
         } else {
             updateModel(currentRoot)
         }
         newModel = false
     }
-    
+
     override void ^dispatch(Action action) {
-        System.out.println(System.currentTimeMillis + ": Server[KGraphDiagramServer]: dispatching an action: " + action.kind)
+        System.out.println(System.currentTimeMillis + ": Server[KGraphDiagramServer]: dispatching an action: " +
+            action.kind)
         super.dispatch(action)
-        System.out.println(System.currentTimeMillis + ": Server[KGraphDiagramServer]: action dispatch completed: " + action.kind)
+        System.out.println(System.currentTimeMillis + ": Server[KGraphDiagramServer]: action dispatch completed: " +
+            action.kind)
     }
 }

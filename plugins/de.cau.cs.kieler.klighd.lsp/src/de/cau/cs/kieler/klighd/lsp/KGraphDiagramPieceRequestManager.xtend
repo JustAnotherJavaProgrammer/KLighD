@@ -1,6 +1,6 @@
 /*
  * KIELER - Kiel Integrated Environment for Layout Eclipse RichClient
- *
+ * 
  * http://rtsys.informatik.uni-kiel.de/kieler
  * 
  * Copyright 2021 by
@@ -11,7 +11,7 @@
  * This program and the accompanying materials are made available under the
  * terms of the Eclipse Public License 2.0 which is available at
  * http://www.eclipse.org/legal/epl-2.0.
- *
+ * 
  * SPDX-License-Identifier: EPL-2.0
  */
 package de.cau.cs.kieler.klighd.lsp
@@ -33,23 +33,23 @@ import org.eclipse.xtend.lib.annotations.Accessors
  * @author mka
  */
 class KGraphDiagramPieceRequestManager {
-    
+
     /**
      * Incremental diagram generator used to construct the SGraph from the KGraph.
      */
     @Accessors(PUBLIC_GETTER)
     KGraphIncrementalDiagramGenerator diagramGenerator
-    
+
     /**
      * Queue used for remembering which pieces have been requested until they are ready to be sent.
      */
     Queue<RequestDiagramPieceAction> requests
-    
-    new(KGraphIncrementalDiagramGenerator diagramGenerator){
+
+    new(KGraphIncrementalDiagramGenerator diagramGenerator) {
         this.diagramGenerator = diagramGenerator
         this.requests = new LinkedList
     }
-    
+
     /**
      * For each received request some diagram piece shall be returned.
      */
@@ -57,18 +57,21 @@ class KGraphDiagramPieceRequestManager {
         this.requestDiagramPiece(request)
         return this.nextDiagramPiece()
     }
-    
+
     /**
      * Add a request action to the internal queue for processing.
      */
-    private def requestDiagramPiece(RequestDiagramPieceAction request) {
+    protected def requestDiagramPiece(RequestDiagramPieceAction request) {
         this.requests.add(request)
     }
-    
+
     /**
      * Retrieves the next available diagram piece with stubs as children.
      */
-    private def SModelElement nextDiagramPiece() {
+    protected def SModelElement nextDiagramPiece() {
+        if (requests.empty) {
+            return null;
+        }
         val request = requests.remove()
         // If diagram piece has previously been generated, get it
         // additionally there must be no children left in the childrenToProcess Queue whose parent 
@@ -77,16 +80,16 @@ class KGraphDiagramPieceRequestManager {
         var generateNextFirst = false
         if (diagramGenerator.idToKGraphElementMap.containsKey(request.modelElementId)) {
             val kGraphElement = diagramGenerator.idToKGraphElementMap.get(request.modelElementId)
-            
+
             if (diagramGenerator.nodeChildrenAllProcessed(kGraphElement)) {
                 val sModelElement = diagramGenerator.KGraphToSModelElementMap.get(kGraphElement)
-                return copyAndTrimChildren(sModelElement) 
+                return copyAndTrimChildren(sModelElement)
             } else {
                 generateNextFirst = true
             }
         } else {
             generateNextFirst = true
-        } 
+        }
         if (generateNextFirst) {
             // put request to back of queue
             requests.add(request)
@@ -96,7 +99,7 @@ class KGraphDiagramPieceRequestManager {
             return this.nextDiagramPiece()
         }
     }
-    
+
     /**
      * This method currently does nothing, but the idea behind it is to further decrease the
      * network payload when sending diagram pieces. What can happen in theory

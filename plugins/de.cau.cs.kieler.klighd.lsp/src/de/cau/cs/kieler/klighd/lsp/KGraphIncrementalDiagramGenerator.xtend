@@ -1,6 +1,6 @@
 /*
  * KIELER - Kiel Integrated Environment for Layout Eclipse RichClient
- *
+ * 
  * http://rtsys.informatik.uni-kiel.de/kieler
  * 
  * Copyright 2021 by
@@ -11,7 +11,7 @@
  * This program and the accompanying materials are made available under the
  * terms of the Eclipse Public License 2.0 which is available at
  * http://www.eclipse.org/legal/epl-2.0.
- *
+ * 
  * SPDX-License-Identifier: EPL-2.0
  */
 package de.cau.cs.kieler.klighd.lsp
@@ -52,6 +52,7 @@ import org.eclipse.sprotty.SModelElement
 import org.eclipse.sprotty.SNode
 import org.eclipse.sprotty.SPort
 import org.eclipse.xtext.util.CancelIndicator
+import de.cau.cs.kieler.klighd.lsp.utils.KGraphMappingUtil
 
 /**
  * A breadth-first implementation of {@link KGraphDiagramGenerator}. Breadth-first traversal allows
@@ -59,17 +60,16 @@ import org.eclipse.xtext.util.CancelIndicator
  * @author mka
  */
 class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
-    
+
     /**
      * Queue of remaining child {@link Knode}s to process in breadth-first traversal to construct diagram.
      */
     Queue<KNode> childrenToProcess
-    
+
     /**
      * Queue of graph elements that still need to be post processed.
      */
     Queue<Pair<KGraphElement, SModelElement>> elementsToPostProcess
-    
 
     /**
      * Creates a {@link ViewContext} containing the KGraph model for any {@link Object} model with a registered 
@@ -92,7 +92,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         }
         return ret
     }
-    
+
     /**
      * Translates a plain {@link KNode} or a KNode translated by {@link #translateModel} to an {@link SGraph}. 
      * @param parentNode      the KNode that should be translated. This is the parent node containing all elements of
@@ -101,14 +101,13 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
      *                        generated graph.
      * @param cancelIndicator Indicates, if the action requesting this translation has already been canceled.
      */
-    
     // NOTE: This is a temporary adapter function to serve externally like the existing toSGraph function
     // but internally enable incremental building of the SGraph
     // this will simulate a client requesting pieces, the next steps will be incremental support in both
     // directions (client requests and further processing such as layout not done with this sgraph though)
     // most importantly: communication between server and client should start using incremental data
     override SGraph toSGraph(KNode parentNode, String uri, CancelIndicator cancelIndicator) {
-        
+
         kGraphToSModelElementMap = HashBiMap.create
         images = new HashSet
         idGen = new KGraphElementIdGenerator
@@ -126,30 +125,29 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         incrementalPostProcess()
 
         /* ----------- Extracted to individual calls -----------------
-        // priority style queue queuing elements in viewing area first might be interesting
-        // wagon.sctx has 9 levels and 310 (node) elements
-        val maxLevel = hierarchyDepth // controls how many hierarchy levels should be generated
-        var currentLevel = 0
-        while (childrenToProcess.peek() !== null && currentLevel < maxLevel) {
-            
-            var elementsOnLevel = childrenToProcess.size()
-            while (elementsOnLevel > 0) {
-                processNextElement()
-            
-                elementsOnLevel--
-            }
-            currentLevel++
-            
-        }
-        * 
-        */
-
-        return if (cancelIndicator.canceled) 
-               null
-           else 
-               diagramRoot
+         * // priority style queue queuing elements in viewing area first might be interesting
+         * // wagon.sctx has 9 levels and 310 (node) elements
+         * val maxLevel = hierarchyDepth // controls how many hierarchy levels should be generated
+         * var currentLevel = 0
+         * while (childrenToProcess.peek() !== null && currentLevel < maxLevel) {
+         *     
+         *     var elementsOnLevel = childrenToProcess.size()
+         *     while (elementsOnLevel > 0) {
+         *         processNextElement()
+         *     
+         *         elementsOnLevel--
+         *     }
+         *     currentLevel++
+         *     
+         * }
+         * 
+         */
+        return if (cancelIndicator.canceled)
+            null
+        else
+            diagramRoot
     }
-    
+
     // TODO: need mechanisms to manipulate the queue in such a way to prioritize generating requested pieces
     /**
      * Function to request next part of the diagram. Should eventually support getting specific pieces if they are ready.
@@ -159,26 +157,26 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
             return processNextElement()
         }
     }
-    
+
     def boolean nodeChildrenAllProcessed(KGraphElement node) {
-        for (child: childrenToProcess) {
+        for (child : childrenToProcess) {
             if (child.parent.equals(node)) {
                 return false
             }
         }
         return true
     }
-    
+
     private def SModelElement processNextElement() {
         val node = childrenToProcess.remove()
         // get parent node to add children to
         val skNode = kGraphToSModelElementMap.get(node.parent)
-        
+
         skNode.children.addAll(incrementalCreateNodesAndPrepareEdges(node, skNode))
         incrementalPostProcess()
         return skNode
     }
-    
+
     /**
      * Translates one {@code node} and its outgoing edges to {@link SModelElement}s. Also handles
      * mapping between {@link KGraphElement}s and SModelElements.
@@ -214,30 +212,32 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         }
         return nodeAndEdgeElements
     }
-    
+
     /**
      * Creates a Sprotty node corresponding to the given {@link KNode}.
      */
     private def SKNode incrementalGenerateNode(KNode node) {
-        // only generate self and leave children as stubs to be generated later
-        val nodeElement = configSElement(SKNode, idGen.getId(node))
+        val renderingContextData = RenderingContextData.get(node)
+        // activate the element if it should be shown.
+        renderingContextData.setProperty(KlighdInternalProperties.ACTIVE, node.getProperty(KlighdProperties.SHOW))
+        if (!node.getProperty(KlighdProperties.SHOW)) {
+            return null
+        }
         
+        val nodeElement = configSElement(SKNode, idGen.getId(node))
+
         nodeElement.size = new Dimension(node.width, node.height)
         val filteredData = node.data.filter [
             KRendering.isAssignableFrom(it.class) || KRenderingLibrary.isAssignableFrom(it.class)
         ].toList
-        
+
         nodeElement.data = node.data.filter[KRenderingLibrary.isAssignableFrom(it.class)].toList
         
         setProperties(nodeElement, node)
+        KGraphMappingUtil.mapProperties(node, nodeElement)
         findSpecialRenderings(filteredData)
         
-        val renderingContextData = RenderingContextData.get(node)
-        // activate the element by default if it does not have an active/inactive status yet.
-        if (!renderingContextData.containsPoperty(KlighdInternalProperties.ACTIVE)) {
-            renderingContextData.setProperty(KlighdInternalProperties.ACTIVE, true)
-        }
-        
+        // Populate the children of this node only if child nodes exist and the node should be drawn expanded.
         var boolean isExpanded
         if (renderingContextData.hasProperty(SprottyProperties.EXPANDED)) {
             isExpanded = renderingContextData.getProperty(SprottyProperties.EXPANDED)
@@ -248,16 +248,13 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         
         nodeElement.children.addAll(createPorts(node.ports))
         nodeElement.children.addAll(createLabels(node.labels))
-        
         if ((!node.children.empty) && isExpanded) {
             renderingContextData.setProperty(KlighdInternalProperties.POPULATED, true)
-            // nodeElement.children.addAll(createNodesAndPrepareEdges(node.children, nodeElement))
+//            nodeElement.children.addAll(createNodesAndPrepareEdges(node.children, nodeElement))
             childrenToProcess.addAll(node.children)
         } else {
             renderingContextData.setProperty(KlighdInternalProperties.POPULATED, false)
         }
-       
-        
         return nodeElement
     }
 
@@ -273,14 +270,15 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         // need to remove processed edges from list and can only process edges where both nodes already exist
         // go through queue of edges and create those that can be generated
         var remainingEdges = new LinkedList<Pair<KEdge, List<SModelElement>>>
-        for( Pair<KEdge, List<SModelElement>> edgeAndParent : edgesToGenerate ) {
+        for (Pair<KEdge, List<SModelElement>> edgeAndParent : edgesToGenerate) {
             val edge = edgeAndParent.key
             val parent = edgeAndParent.value
-            
+
             // check if source and target of edge have already been generated
-            if (kGraphToSModelElementMap.containsKey(edge.target) && kGraphToSModelElementMap.containsKey(edge.source)){
+            if (kGraphToSModelElementMap.containsKey(edge.target) &&
+                kGraphToSModelElementMap.containsKey(edge.source)) {
                 val SEdge edgeElement = generateEdge(edge)
-                    if (edgeElement !== null) {
+                if (edgeElement !== null) {
                     parent.add(edgeElement)
                     kGraphToSModelElementMap.put(edge, edgeElement)
                     elementsToPostProcess.add(new Pair(edge, edgeElement))
@@ -322,7 +320,6 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         }
         return labelElements
     }
-
 
     /**
      * Handles processing that has to happen after the generation of the SKGraph model depending on data that may only

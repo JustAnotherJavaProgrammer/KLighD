@@ -1,6 +1,6 @@
 /*
  * KIELER - Kiel Integrated Environment for Layout Eclipse RichClient
- *
+ * 
  * http://rtsys.informatik.uni-kiel.de/kieler
  * 
  * Copyright 2018-2022 by
@@ -11,7 +11,7 @@
  * This program and the accompanying materials are made available under the
  * terms of the Eclipse Public License 2.0 which is available at
  * http://www.eclipse.org/legal/epl-2.0.
- *
+ * 
  * SPDX-License-Identifier: EPL-2.0
  */
 package de.cau.cs.kieler.klighd.lsp.utils
@@ -47,7 +47,7 @@ import org.eclipse.sprotty.SShapeElement
  * @author nre
  */
 class KGraphMappingUtil {
-    
+
     /**
      * Map the layout of each KGraph element in the map to their corresponding SGraph elements.
      * 
@@ -55,23 +55,25 @@ class KGraphMappingUtil {
      */
     static def mapLayout(Map<KGraphElement, SModelElement> mapping) {
         System.out.println(System.currentTimeMillis() + ": Server: Layout Mapping started");
-        mapping.forEach[kGraphElement, sModelElement |
+        mapping.forEach [ kGraphElement, sModelElement |
             // Layout data looks different for different KGraph Element Types
             if (kGraphElement instanceof KNode && sModelElement instanceof SKNode) {
                 mapLayout(kGraphElement as KNode, sModelElement as SKNode)
             } else if (kGraphElement instanceof KEdge && sModelElement instanceof SKEdge) {
                 mapLayout(kGraphElement as KEdge, sModelElement as SKEdge)
-            } else if (kGraphElement instanceof KPort && sModelElement instanceof SKPort
-                || kGraphElement instanceof KLabel && sModelElement instanceof SKLabel) {
+            } else if (kGraphElement instanceof KPort && sModelElement instanceof SKPort ||
+                kGraphElement instanceof KLabel && sModelElement instanceof SKLabel) {
                 mapLayout(kGraphElement as KShapeLayout, sModelElement as SShapeElement)
             } else {
-                throw new IllegalArgumentException("The KGraph and SGraph classes do not map to each other: " 
-                    + kGraphElement.class + ", " + sModelElement.class)
+                throw new IllegalArgumentException(
+                    "The KGraph and SGraph classes do not map to each other: " + kGraphElement.class + ", " +
+                        sModelElement.class)
             }
         ]
-        System.out.println(System.currentTimeMillis() + ": Server: Layout Mapping finished");
+        System.out.println(System.currentTimeMillis() + ": Server: Layout Mapping finished for " + mapping.size +
+            " element(s)");
     }
-    
+
     /**
      * Maps an edge from KGraph to SGraph
      * 
@@ -88,12 +90,12 @@ class KGraphMappingUtil {
         var inset = parent.getInsets();
         val leftInset = inset.left;
         val topInset = inset.top;
-        
+
         // Copy all routing points.
         var ArrayList<Point> routingPoints = new ArrayList<Point>
         val sourcePoint = kEdge.sourcePoint
         val targetPoint = kEdge.targetPoint
-        
+
         if (sourcePoint !== null) {
             routingPoints.add(new Point(sourcePoint.x + leftInset, sourcePoint.y + topInset))
         }
@@ -104,7 +106,7 @@ class KGraphMappingUtil {
             routingPoints.add(new Point(targetPoint.x + leftInset, targetPoint.y + topInset))
         }
         skEdge.routingPoints = routingPoints
-        
+
         // Copy the bend points.
         skEdge.junctionPoints = new KVectorChain()
         skEdge.junctionPoints.addAllAsCopies(0, kEdge.getProperty(CoreOptions.JUNCTION_POINTS))
@@ -112,7 +114,7 @@ class KGraphMappingUtil {
 
         mapProperties(kEdge, skEdge)
     }
-    
+
     /**
      * Map node layout from KGraph to SGraph
      * 
@@ -120,7 +122,7 @@ class KGraphMappingUtil {
      * @param skNode The SGraph node
      */
     private static def mapLayout(KNode kNode, SKNode skNode) {
-        var leftInset = 0.0; 
+        var leftInset = 0.0;
         var topInset = 0.0;
         var parent = kNode.getParent();
         if (parent !== null) {
@@ -128,13 +130,16 @@ class KGraphMappingUtil {
             leftInset = inset.left;
             topInset = inset.top;
         }
-        
+
         skNode.position = new Point(kNode.xpos + leftInset, kNode.ypos + topInset)
         skNode.size = new Dimension(kNode.width, kNode.height)
 
         mapProperties(kNode, skNode)
+
+        // println("Mapping KNode: x: " + kNode.xpos + ", y:" + kNode.ypos + ", width: " + kNode.width + ", height: " +
+        //     kNode.height)
     }
-    
+
     /**
      * Maps the properties of the KGraphElement to the corresponding SModelElement.
      * Excepts those that are blacklisted, but also include whitelisted external properties.
@@ -148,7 +153,7 @@ class KGraphMappingUtil {
             }
         }
     }
-    
+
     /**
      * Utility method for checking whether a list of {@link IProperty}s contains a property
      * with the given id.
@@ -164,7 +169,7 @@ class KGraphMappingUtil {
         }
         return false;
     }
-    
+
     /**
      * Check white- and blacklists whether a property should be kept or not. Properties starting with
      * "de.cau.cs.kieler.klighd", "klighd" or "org.eclipse.elk" are kept by default unless forbidden by
@@ -173,13 +178,11 @@ class KGraphMappingUtil {
     static def keepProperty(IProperty<?> property) {
         var blackList = KlighdDataManager.instance.blacklistedProperties;
         var whiteList = KlighdDataManager.instance.whitelistedProperties;
-        return !containsPropertyWithId(blackList, property.id) 
-                && (property.id.startsWith("de.cau.cs.kieler.klighd") 
-                    || property.id.startsWith("klighd")
-                    || property.id.startsWith("org.eclipse.elk")
-                    || containsPropertyWithId(whiteList, property.id));
+        return !containsPropertyWithId(blackList, property.id) &&
+            (property.id.startsWith("de.cau.cs.kieler.klighd") || property.id.startsWith("klighd") ||
+                property.id.startsWith("org.eclipse.elk") || containsPropertyWithId(whiteList, property.id));
     }
-    
+
     /**
      * Map shape layout from KGraph to SGraph
      * 
@@ -187,7 +190,7 @@ class KGraphMappingUtil {
      * @param sElement The SGraph shape
      */
     private static def mapLayout(KShapeLayout kElement, SShapeElement /*& SKElement*/ sElement) {
-        var leftInset = 0.0; 
+        var leftInset = 0.0;
         var topInset = 0.0;
         // Edge labels behave differently: the reference point for the position is the source node child area if the
         // target node is directly or indirectly contained by the source node, the source node's parent child area
@@ -204,17 +207,17 @@ class KGraphMappingUtil {
             leftInset = inset.left;
             topInset = inset.top;
         }
-        
+
         var properties = kElement.allProperties;
-        
+
         for (propertyKVPair : properties.entrySet()) {
             if (keepProperty(propertyKVPair.key)) {
                 (sElement as SKElement).properties.put(propertyKVPair.key.id, propertyKVPair.value)
             }
         }
-        
+
         sElement.position = new Point(kElement.xpos + leftInset, kElement.ypos + topInset)
         sElement.size = new Dimension(kElement.width, kElement.height)
-        
+
     }
 }

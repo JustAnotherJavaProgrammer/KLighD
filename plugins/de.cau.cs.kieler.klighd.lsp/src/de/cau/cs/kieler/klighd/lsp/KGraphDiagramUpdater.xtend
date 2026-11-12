@@ -11,7 +11,7 @@
  * This program and the accompanying materials are made available under the
  * terms of the Eclipse Public License 2.0 which is available at
  * http://www.eclipse.org/legal/epl-2.0.
- *
+ * 
  * SPDX-License-Identifier: EPL-2.0
  */
 package de.cau.cs.kieler.klighd.lsp
@@ -62,7 +62,7 @@ class KGraphDiagramUpdater extends DiagramUpdater {
      */
     @Inject
     Provider<KGraphDiagramGenerator> diagramGeneratorProvider
-    
+
     /**
      * The {@link Provider} to call an injected {@link KGraphIncrementalDiagramGenerator} to generate {@link KNode KGraphs} and 
      * {@link SKGraph}s from that using the incremental top-down approach.
@@ -81,13 +81,13 @@ class KGraphDiagramUpdater extends DiagramUpdater {
      */
     @Inject
     KGraphDiagramState diagramState
-    
+
     /**
      * The handler for sending info, warnings, or errors to the user.
      */
     @Inject
     INotificationHandler notificationHandler
-    
+
     /**
      * The key of the client options under that the synthesis options are stored.
      */
@@ -119,22 +119,24 @@ class KGraphDiagramUpdater extends DiagramUpdater {
         val uri = diagramServer.sourceUri
         return (languageServer as KGraphLanguageServerExtension).doRead(uri) [ resource, ci |
             // Just update the SGraph from the already existing KGraph.
-            System.out.println(System.currentTimeMillis + ": Server[KGraphDiagramUpdater]: doUpdateLayout starting (pre KGraph->SKGraph).")
+            System.out.println(System.currentTimeMillis +
+                ": Server[KGraphDiagramUpdater]: doUpdateLayout starting (pre KGraph->SKGraph).")
             var ViewContext viewContext = null
-            synchronized(diagramState) {
+            synchronized (diagramState) {
                 viewContext = diagramState.getKGraphContext(uri)
             }
-            
+
             return diagramServer -> createModel(viewContext, uri, ci)
         ].thenAccept [
-            System.out.println(System.currentTimeMillis + ": Server[KGraphDiagramUpdater]: doUpdateLayout (post KGraph->SKGraph).")
+            System.out.println(System.currentTimeMillis +
+                ": Server[KGraphDiagramUpdater]: doUpdateLayout (post KGraph->SKGraph).")
             if (value !== null) {
                 key.prepareUpdateModel(value)
             } else {
                 // The value is null if the layout was cancelled.
                 // null should never be saved as a model therefore nothing is done.
             }
-            
+
         ].exceptionally [ throwable |
             notificationHandler.sendError(Throwables.getStackTraceAsString(throwable))
             throwable.printStackTrace
@@ -146,10 +148,10 @@ class KGraphDiagramUpdater extends DiagramUpdater {
         diagramServers.forEach[updateDiagram(it as LanguageAwareDiagramServer, null)]
         return CompletableFuture.completedFuture(null)
     }
-    
+
     override updateDiagram(LanguageAwareDiagramServer server_, Action cause) {
-        if (!(server_ instanceof KGraphDiagramServer)) return super.updateDiagram(server_, cause)
-        
+        if(!(server_ instanceof KGraphDiagramServer)) return super.updateDiagram(server_, cause)
+
         val server = server_ as KGraphDiagramServer
         val uri = server.sourceUri
         if (uri.isNullOrEmpty) {
@@ -160,7 +162,8 @@ class KGraphDiagramUpdater extends DiagramUpdater {
         }
         System.out.println(System.currentTimeMillis + ": Server[KGraphDiagramUpdater]: doUpdateDiagrams starting.")
         return (languageServer as KGraphLanguageServerExtension).doRead(uri) [ resource, ci |
-            System.out.println(System.currentTimeMillis + ": Server[KGraphDiagramUpdater]: doUpdateDiagrams continuing async. (resource available)")
+            System.out.println(System.currentTimeMillis +
+                ": Server[KGraphDiagramUpdater]: doUpdateDiagrams continuing async. (resource available)")
             var Object snapshotModel = null
             synchronized (diagramState) {
                 snapshotModel = diagramState.getSnapshotModel(uri)
@@ -178,12 +181,13 @@ class KGraphDiagramUpdater extends DiagramUpdater {
             // Check if the model has errors. If the model has errors and no diagram has been shown before, show an
             // error message as the model. Otherwise if there are errors, ignore the diagram update and keep the old
             // one. If there are no errors, just generate the diagram.
-            val hasErrors = model instanceof EObject && (model as EObject).eResource !== null
-                && !(model as EObject).eResource.errors.isEmpty
+            val hasErrors = model instanceof EObject && (model as EObject).eResource !== null &&
+                !(model as EObject).eResource.errors.isEmpty
             if (hasErrors) {
                 // prettify the error message to be better readable line by line
-                val errors = (model as EObject).eResource.errors.fold(
-                    new StringBuilder, [builder, error | builder.append("\n" + error)]).toString
+                val errors = (model as EObject).eResource.errors.fold(new StringBuilder, [ builder, error |
+                    builder.append("\n" + error)
+                ]).toString
                 model = new MessageModel("The model contains errors:\n" + errors)
             }
             // Only update an erroneous model if there was no diagram shown before.
@@ -239,8 +243,8 @@ class KGraphDiagramUpdater extends DiagramUpdater {
                 // If the model is a different type of what is given in the viewContext, also reset the synthesis.
                 properties.setProperty(KlighdSynthesisProperties.REQUESTED_DIAGRAM_SYNTHESIS, null)
             }
-            if (viewContext.getDiagramSynthesis() !== null
-                && !KlighdDataManager.instance.getSynthesisID(viewContext.getDiagramSynthesis()).equals(synthesisId)) {
+            if (viewContext.getDiagramSynthesis() !== null &&
+                !KlighdDataManager.instance.getSynthesisID(viewContext.getDiagramSynthesis()).equals(synthesisId)) {
                 // In case the synthesis changed the sidebar should be updated
                 modelTypeChanged = true
             }
@@ -266,7 +270,7 @@ class KGraphDiagramUpdater extends DiagramUpdater {
             recentSynthesisOptions = diagramState.recentSynthesisOptions
         }
         properties.configureSynthesisOptionValues(recentSynthesisOptions)
-        
+
         viewContext.copyProperties(properties)
         // Manually set the options in the view context, as it already has been initially configured before.
         if (recentSynthesisOptions !== null) {
@@ -274,19 +278,21 @@ class KGraphDiagramUpdater extends DiagramUpdater {
                 viewContext.configureOption(entry.key, entry.value)
             }
         }
-        
+
         synchronized (diagramState) {
             if (diagramState.colorPreferences !== null) {
                 viewContext.setProperty(KlighdProperties.COLOR_PREFERENCES, diagramState.colorPreferences)
             }
         }
-        
+
         val vc = viewContext
         // Update the model and with that call the diagram synthesis.
         AbstractLanguageServer.addToMainThreadQueue([
-            System.out.println(System.currentTimeMillis + ": ****Server[KGraphDiagramUpdater]: prepareModel pre synthesis.")
+            System.out.println(System.currentTimeMillis +
+                ": ****Server[KGraphDiagramUpdater]: prepareModel pre synthesis.")
             vc.update(model)
-            System.out.println(System.currentTimeMillis + ": ****Server[KGraphDiagramUpdater]: prepareModel post synthesis.")
+            System.out.println(System.currentTimeMillis +
+                ": ****Server[KGraphDiagramUpdater]: prepareModel post synthesis.")
         ])
 
         synchronized (diagramState) {
@@ -313,44 +319,43 @@ class KGraphDiagramUpdater extends DiagramUpdater {
     def SGraph createModel(ViewContext viewContext, String uri, CancelIndicator cancelIndicator) {
         // Generate the SGraph model from the KGraph model and store every later relevant part in the
         // diagram state.
-        
         // FIXME: currently collapsing and expanding all regions breaks the diagram somehow, apparently not always
-        //        maybe when hierarchy is low so some elements aren't rendered and "get lost" when collapsing and 
-        //        expanding, not sure why though, must investigate further
-        
+        // maybe when hierarchy is low so some elements aren't rendered and "get lost" when collapsing and 
+        // expanding, not sure why though, must investigate further
         var incrementalDiagramGenerator = false
         if (languageServer instanceof KGraphLanguageServerExtension) {
             incrementalDiagramGenerator = languageServer.isIncrementalDiagramGenerator
         }
-        
+
         // FIXME: extract this to some other strategy manager that can handle passing the options
-        //        idea: abstract superclass KGraphDiagramGenerator
+        // idea: abstract superclass KGraphDiagramGenerator
         var diagramGenerator = incrementalDiagramGenerator
-            ? incrementalDiagramGeneratorProvider.get
-            : diagramGeneratorProvider.get
+                ? incrementalDiagramGeneratorProvider.get
+                : diagramGeneratorProvider.get
         var SGraph sGraph = null;
         synchronized (diagramState) {
             sGraph = diagramGenerator.toSGraph(viewContext, uri, cancelIndicator)
-            
+
             System.out.println(System.currentTimeMillis() + "Server[KGraphDiagramUpdater]: Rendering IDs started");
             RenderingPreparer.prepareRenderingIDs(viewContext.viewModel, diagramGenerator.getKGraphToSModelElementMap)
             System.out.println(System.currentTimeMillis() + "Server[KGraphDiagramUpdater]: Rendering IDs finished");
         }
         if (incrementalDiagramGenerator) {
-            val requestManager = new KGraphDiagramPieceRequestManager(diagramGenerator as KGraphIncrementalDiagramGenerator)
+            val requestManager = new KGraphDiagramPieceRequestManager(
+                diagramGenerator as KGraphIncrementalDiagramGenerator)
             synchronized (diagramState) {
                 diagramState.putDiagramPieceRequestManager(uri, requestManager)
             }
         }
-        
+
         synchronized (diagramState) {
             diagramState.putKGraphToSModelElementMap(uri, diagramGenerator.getKGraphToSModelElementMap)
             diagramState.putIdToKGraphElementMap(uri, diagramGenerator.idToKGraphElementMap)
             diagramState.putImageData(uri, diagramGenerator.images)
         }
-        
+
         return sGraph
-        
+
     }
 
     /**
@@ -386,7 +391,7 @@ class KGraphDiagramUpdater extends DiagramUpdater {
             }
         }
     }
-    
+
     /**
      * Updates the recent synthesis options with all synthesis options configured on the client.
      * 
@@ -401,28 +406,29 @@ class KGraphDiagramUpdater extends DiagramUpdater {
             var JsonObject synthesisOptions
             synchronized (diagramState) {
                 // Use an empty JSON object if the client does not specify synthesis options during initialization.
-                synthesisOptions = diagramState.clientOptions?.asJsonObject?.get(SYNTHESIS_OPTION)?.asJsonObject
-                    ?: new JsonObject
+                synthesisOptions = diagramState.clientOptions?.asJsonObject?.get(SYNTHESIS_OPTION)?.asJsonObject ?:
+                    new JsonObject
             }
             val List<String> configuredOptions = newArrayList
             for (option : synthesisOptions.entrySet) {
                 val optionId = option.key
-                if (option.value.isJsonPrimitive){
+                if (option.value.isJsonPrimitive) {
                     val optionValue = option.value.asJsonPrimitive
                     // Search an option with the same ID in the view context and configure it with the new value.
                     val availableOptions = viewContext.displayedSynthesisOptions
-                    val matchedOption = availableOptions.findFirst [ it.id == optionId ]
+                    val matchedOption = availableOptions.findFirst[it.id == optionId]
                     if (matchedOption !== null) {
-                        val Object optionValueObject = optionValue.isBoolean ? optionValue.asBoolean
-                                                     : optionValue.isNumber  ? optionValue.asNumber
-                                                     : optionValue.isString  ? optionValue.asString
+                        val Object optionValueObject = optionValue.isBoolean
+                                ? optionValue.asBoolean
+                                                     : optionValue.isNumber
+                                ? optionValue.asNumber : optionValue.isString ? optionValue.asString
                         KGraphLanguageServerExtension.configureOption(matchedOption, optionValueObject, viewContext)
                         // Store the option with the new value in the recent options.
                         recentSynthesisOptions.put(matchedOption, viewContext.getOptionValue(matchedOption))
                         configuredOptions.add(optionId)
                     }
                 } else {
-                   println("Not a JSON Primitive: " + option.value)
+                    println("Not a JSON Primitive: " + option.value)
                 }
             }
             // These options now already have been configured here, so remove them from being configured again.
@@ -441,7 +447,12 @@ class KGraphDiagramUpdater extends DiagramUpdater {
     def updateDiagrams2(List<URI> uris) {
         updateDiagrams(uris)
     }
-    
+
+    def requestDiagramPiece(KGraphDiagramServer server, RequestDiagramPieceAction request) {
+        val requestManager = diagramState.getDiagramPieceRequestManager(server.sourceUri)
+        requestManager.requestDiagramPiece(request)
+    }
+
     /**
      * Gets the next diagram piece requested by the client.
      */
@@ -449,21 +460,26 @@ class KGraphDiagramUpdater extends DiagramUpdater {
         synchronized (diagramState) {
             val requestManager = diagramState.getDiagramPieceRequestManager(server.sourceUri)
             val diagramGenerator = requestManager.diagramGenerator
-            val piece = requestManager.processRequest(request)
-            
+            val piece = if (request === null)
+                    requestManager.nextDiagramPiece
+                else
+                    requestManager.processRequest(request)
+            if(piece === null)
+                return null;
+
             // TODO: diagram state now contains redundant info, because through the request manager and the generator
-            //       stuff is stored twice
+            // stuff is stored twice
             diagramState.putKGraphToSModelElementMap(server.sourceUri, diagramGenerator.getKGraphToSModelElementMap)
             diagramState.putIdToKGraphElementMap(server.sourceUri, diagramGenerator.idToKGraphElementMap)
             diagramState.putImageData(server.sourceUri, diagramGenerator.images)
             // map layout info onto new piece
             // TODO: don't actually need to do this on everything every time, should be replaced by method to map only to 
-            //       elements which haven't yet received their info
+            // elements which haven't yet received their info
             KGraphMappingUtil.mapLayout(diagramState.getKGraphToSModelElementMap(server.sourceUri))
-            
+
             return piece
         }
-        
+
     }
-    
+
 }

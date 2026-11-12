@@ -133,6 +133,7 @@ public final class LightDiagramServices {
      */
     @SuppressWarnings("unchecked")
     public static void layoutDiagram(final LightDiagramLayoutConfig config) {
+        // FIXME: Something breaks with the incremental layout
 
         if (config == null) {
             final String msg = "KlighD LightDiagramServices: Could not perform layout since no"
