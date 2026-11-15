@@ -123,6 +123,10 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
 
         diagramRoot.children.addAll(incrementalCreateNodesAndPrepareEdges(parentNode, diagramRoot))
         incrementalPostProcess()
+        // Set properties in the rendering context non-incrementally so that the layout doesn't break
+        System.out.println(System.currentTimeMillis() + ": Server: Preparing properties started");
+        prepareProperties(parentNode)
+        System.out.println(System.currentTimeMillis() + ": Server: Preparing properties finished");
 
         /* ----------- Extracted to individual calls -----------------
          * // priority style queue queuing elements in viewing area first might be interesting
@@ -177,6 +181,38 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         return skNode
     }
 
+    private def prepareProperties(KGraphElement element) {
+        val renderingContextData = RenderingContextData.get(element)
+        renderingContextData.setProperty(KlighdInternalProperties.ACTIVE, element.getProperty(KlighdProperties.SHOW))
+        if (element instanceof KNode) {
+            var boolean isExpanded
+            if (renderingContextData.hasProperty(SprottyProperties.EXPANDED)) {
+                isExpanded = renderingContextData.getProperty(SprottyProperties.EXPANDED)
+            } else {
+                // If the expanded property does not exist yet, use the initial expansion.
+                isExpanded = element.getProperty(KlighdProperties.EXPAND)
+            }
+            if (isExpanded) {
+                renderingContextData.setProperty(KlighdInternalProperties.POPULATED, true)
+            } else {
+                renderingContextData.setProperty(KlighdInternalProperties.POPULATED, false)
+            }
+        }
+
+        val childrenQueue = new ArrayList<KGraphElement>
+        if (element instanceof KNode) {
+            childrenQueue.addAll(element.children)
+            childrenQueue.addAll(element.outgoingEdges.filter[it.target !== null])
+            childrenQueue.addAll(element.ports)
+            childrenQueue.addAll(element.labels)
+        } else if (element instanceof KEdge) {
+            childrenQueue.addAll(element.labels)
+        } else if (element instanceof KPort) {
+            childrenQueue.addAll(element.labels)
+        }
+        childrenQueue.forEach[prepareProperties]
+    }
+
     /**
      * Translates one {@code node} and its outgoing edges to {@link SModelElement}s. Also handles
      * mapping between {@link KGraphElement}s and SModelElements.
@@ -223,7 +259,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         if (!node.getProperty(KlighdProperties.SHOW)) {
             return null
         }
-        
+
         val nodeElement = configSElement(SKNode, idGen.getId(node))
 
         nodeElement.size = new Dimension(node.width, node.height)
@@ -232,11 +268,11 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         ].toList
 
         nodeElement.data = node.data.filter[KRenderingLibrary.isAssignableFrom(it.class)].toList
-        
+
         setProperties(nodeElement, node)
         KGraphMappingUtil.mapProperties(node, nodeElement)
         findSpecialRenderings(filteredData)
-        
+
         // Populate the children of this node only if child nodes exist and the node should be drawn expanded.
         var boolean isExpanded
         if (renderingContextData.hasProperty(SprottyProperties.EXPANDED)) {
@@ -245,7 +281,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
             // If the expanded property does not exist yet, use the initial expansion.
             isExpanded = node.getProperty(KlighdProperties.EXPAND)
         }
-        
+
         nodeElement.children.addAll(createPorts(node.ports))
         nodeElement.children.addAll(createLabels(node.labels))
         if ((!node.children.empty) && isExpanded) {
