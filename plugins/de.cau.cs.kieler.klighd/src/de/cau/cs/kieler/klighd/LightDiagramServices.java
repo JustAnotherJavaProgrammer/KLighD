@@ -55,9 +55,8 @@ import de.cau.cs.kieler.klighd.util.KlighdSynthesisProperties;
  */
 public final class LightDiagramServices {
 
-    private static final List<IProperty<?>> GLOBALOPTIONS =
-            List.of(CoreOptions.ANIMATE, CoreOptions.ANIM_TIME_FACTOR,
-                    CoreOptions.MIN_ANIM_TIME, CoreOptions.MAX_ANIM_TIME);
+    private static final List<IProperty<?>> GLOBALOPTIONS = List.of(CoreOptions.ANIMATE,
+            CoreOptions.ANIM_TIME_FACTOR, CoreOptions.MIN_ANIM_TIME, CoreOptions.MAX_ANIM_TIME);
 
     /**
      * A private constructor to prevent instantiation.
@@ -65,7 +64,6 @@ public final class LightDiagramServices {
     private LightDiagramServices() {
         // do nothing
     }
-
 
     /**
      * Updates the diagram according to the specification in the given
@@ -82,17 +80,17 @@ public final class LightDiagramServices {
         if (config == null) {
             return false;
         }
-        
+
         ViewContext theViewContext;
         // Ensure that the viewContext is present
         if (config.viewContext() == null) {
-            Pair<IDiagramWorkbenchPart, ViewContext> dwpandvc = 
+            Pair<IDiagramWorkbenchPart, ViewContext> dwpandvc =
                     determineDWPandVC(config.workbenchPart(), config.viewContext());
             theViewContext = dwpandvc.getSecond();
         } else {
             theViewContext = config.viewContext();
         }
-        
+
         final Object currentInputModel = theViewContext.getInputModel();
         if (config.model() == null && currentInputModel == null) {
             return false;
@@ -123,7 +121,6 @@ public final class LightDiagramServices {
         return true;
     }
 
-
     /**
      * Performs the automatic layout on the diagram represented in the given
      * {@link LightDiagramLayoutConfig}.
@@ -133,8 +130,7 @@ public final class LightDiagramServices {
      */
     @SuppressWarnings("unchecked")
     public static void layoutDiagram(final LightDiagramLayoutConfig config) {
-        // FIXME: Something breaks with the incremental layout
-
+        
         if (config == null) {
             final String msg = "KlighD LightDiagramServices: Could not perform layout since no"
                     + "configuration has been specified.";
@@ -162,10 +158,10 @@ public final class LightDiagramServices {
             if (theViewer == null
                     || theViewer.getControl() != null && theViewer.getControl().isDisposed()) {
                 // This might happen, if the layout computation is to be executed asynchronously
-                //  and 'thePart' (and with that the corresponding control(s)) has been disposed
-                //  in the meantime.
+                // and 'thePart' (and with that the corresponding control(s)) has been disposed
+                // in the meantime.
                 // In that case the layout computation request can be considered out-dated
-                //  and some of the subsequent executions may fail, so...
+                // and some of the subsequent executions may fail, so...
                 return;
             }
         }
@@ -180,71 +176,73 @@ public final class LightDiagramServices {
                     config.focusElement());
             theViewContext.setProperty(KlighdInternalProperties.PREVIOUS_POSITION,
                     config.previousPosition());
-    
+
             // Activate the ELK Service plug-in so all layout options are loaded
             ElkServicePlugin.getInstance();
-    
+
             // Our parameters for the layout run
             Parameters layoutParameters = new Parameters();
-            final LayoutConfigurator extendedConfigurator = (LayoutConfigurator) layoutParameters.addLayoutRun();
-    
+            final LayoutConfigurator extendedConfigurator =
+                    (LayoutConfigurator) layoutParameters.addLayoutRun();
+
             // Animation
             final boolean doAnimate = config.animate() != null ? config.animate().booleanValue()
                     : KlighdPreferences.isAnimateLayout();
             layoutParameters.getGlobalSettings().setProperty(CoreOptions.ANIMATE, doAnimate);
-    
+
             // Animation time properties
             if (config.animationTimeFactor() != null) {
-                    layoutParameters.getGlobalSettings().setProperty(CoreOptions.ANIM_TIME_FACTOR, 
-                            config.animationTimeFactor());
+                layoutParameters.getGlobalSettings().setProperty(CoreOptions.ANIM_TIME_FACTOR,
+                        config.animationTimeFactor());
             }
             if (config.minAnimationTime() != null) {
-                layoutParameters.getGlobalSettings().setProperty(CoreOptions.MIN_ANIM_TIME, 
+                layoutParameters.getGlobalSettings().setProperty(CoreOptions.MIN_ANIM_TIME,
                         config.minAnimationTime());
             }
             if (config.maxAnimationTime() != null) {
-                layoutParameters.getGlobalSettings().setProperty(CoreOptions.MAX_ANIM_TIME, 
+                layoutParameters.getGlobalSettings().setProperty(CoreOptions.MAX_ANIM_TIME,
                         config.maxAnimationTime());
             }
-            
+
             // Copy global properties from root node. This might overwrite
             // options defined by the LightDiagramLayoutConfig
-            for (@SuppressWarnings("rawtypes") IProperty property : GLOBALOPTIONS) {
+            for (@SuppressWarnings("rawtypes")
+            IProperty property : GLOBALOPTIONS) {
                 if (viewModel.getProperties().containsKey(property)) {
-                    layoutParameters.getGlobalSettings().setProperty(
-                            property, viewModel.getProperty(property));
+                    layoutParameters.getGlobalSettings().setProperty(property,
+                            viewModel.getProperty(property));
                 }
             }
-    
+
             if (thePart instanceof ILayoutConfigProvider) {
                 extendedConfigurator
                         .overrideWith(((ILayoutConfigProvider) thePart).getLayoutConfig());
             }
-    
+
             if (config.options() != null) {
                 for (LayoutConfigurator c : Collections2.filter(config.options(),
                         Predicates.notNull())) {
                     extendedConfigurator.overrideWith(c);
                 }
             }
-    
+
             final List<? extends IGraphElementVisitor> additionalConfigs =
                     theViewContext.getAdditionalLayoutConfigs();
-    
+
             final Object diagramPart = recorder != null ? recorder : theViewContext;
-    
+
             for (IGraphElementVisitor c : additionalConfigs) {
                 layoutParameters.addLayoutRun(c);
             }
 
             // instantiating 'KlighdLayoutSetup' and asking for the DiagramLayoutEngine instance
-            //  is probably not in the spirit of the ELK Service API,
+            // is probably not in the spirit of the ELK Service API,
             // but is required for non-eclipse-platform-based usages
             // for the sake of simplicity I decided to go that way in both scenarios
-            //  (with _and_ without a running eclipse platform)
+            // (with _and_ without a running eclipse platform)
             final DiagramLayoutEngine engine = new KlighdLayoutSetup().getDiagramLayoutEngine();
             final IStatus status;
-            
+
             if (Klighd.IS_PLATFORM_RUNNING) {
                 final IElkCancelIndicator cancelationIndicator =
                         thePart != null ? new DispositionAwareCancelationHandle(thePart) : null;
@@ -267,7 +265,7 @@ public final class LightDiagramServices {
                 recorder.stopRecording(config.zoomStyle(), null, 0);
             }
         }
-        
+
     }
 
     private static Pair<IDiagramWorkbenchPart, ViewContext> determineDWPandVC(
@@ -323,13 +321,13 @@ public final class LightDiagramServices {
          */
         public boolean isCanceled() {
             // by convention (I would like to say 'by definition' but there's no definition)
-            //  the employed viewer is only reset to 'null' during IDiagramWorkbenchPart.dispose()
+            // the employed viewer is only reset to 'null' during IDiagramWorkbenchPart.dispose()
             return workbenchPart.getViewer() == null;
         }
     }
 
     /* ---------------------------------------- */
-    /*     diagram zooming API                  */
+    /* diagram zooming API */
     /* ---------------------------------------- */
 
     /**
@@ -407,17 +405,16 @@ public final class LightDiagramServices {
 
         if (pair == null || pair.getSecond() == null) {
             final String msg = "KLighD LightDiagramServices: Could not perform zoom since no "
-                    + "ViewContext could be determined for IDiagramWorkbenchPart "
-                    + workbenchPart + ". "
-                    + "Is the diagram correctly and completely initialized?";
+                    + "ViewContext could be determined for IDiagramWorkbenchPart " + workbenchPart
+                    + ". " + "Is the diagram correctly and completely initialized?";
             Klighd.handle(new Status(IStatus.ERROR, Klighd.PLUGIN_ID, msg));
             return;
         }
 
         final ViewContext theViewContext = pair.getSecond();
-        final boolean doAnimate = animate != null
-                ? animate.booleanValue() : KlighdPreferences
-                        .getPreferenceStore().getBoolean(KlighdPreferences.ANIMATE_LAYOUT);
+        final boolean doAnimate = animate != null ? animate.booleanValue()
+                : KlighdPreferences.getPreferenceStore()
+                        .getBoolean(KlighdPreferences.ANIMATE_LAYOUT);
 
         if (theViewContext.getZoomStyle() != ZoomStyle.NONE) {
             theViewContext.getViewer().zoom(theViewContext.getZoomStyle(),
@@ -425,9 +422,9 @@ public final class LightDiagramServices {
         }
     }
 
-
     /**
-     * Translates the given <code>model</code> by means of the known diagram synthesis translations.<br>
+     * Translates the given <code>model</code> by means of the known diagram synthesis
+     * translations.<br>
      * Incorporates constraints given in the <code>propertyHolders</code> as well as the diagram
      * {@link SynthesisOption} settings from <code>otherVC</code>.<br>
      * <br>
@@ -450,7 +447,8 @@ public final class LightDiagramServices {
     }
 
     /**
-     * Translates the given <code>model</code> by means of the known diagram synthesis translations.<br>
+     * Translates the given <code>model</code> by means of the known diagram synthesis
+     * translations.<br>
      * Incorporates constraints given in the <code>propertyHolders</code> as well as the diagram
      * {@link SynthesisOption} settings from <code>otherVC</code>.<br>
      * <br>
@@ -468,15 +466,14 @@ public final class LightDiagramServices {
      */
     public static ViewContext translateModel2(final Object model, final ViewContext otherVC,
             final IPropertyHolder... propertyHolders) {
-        final ViewContext vc = new ViewContext(otherVC, model).configure(
-                KlighdSynthesisProperties.create(propertyHolders));
+        final ViewContext vc = new ViewContext(otherVC, model)
+                .configure(KlighdSynthesisProperties.create(propertyHolders));
         vc.update(model);
         return vc;
     }
 
-
     /* ---------------------------------------- */
-    /*     Off-screen diagram rendering API     */
+    /* Off-screen diagram rendering API */
     /* ---------------------------------------- */
 
     /**
@@ -611,7 +608,8 @@ public final class LightDiagramServices {
         try {
             viewContext = translateModel2(model, null, properties);
 
-            // if no corresponding diagram synthesis is available and, thus, no diagram has been created...
+            // if no corresponding diagram synthesis is available and, thus, no diagram has been
+            // created...
             if (viewContext.getViewModel() == null
                     || viewContext.getViewModel().getChildren().isEmpty()) {
                 // skip the rendering call and return
