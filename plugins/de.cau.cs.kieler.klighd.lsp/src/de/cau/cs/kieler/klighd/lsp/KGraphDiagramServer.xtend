@@ -411,7 +411,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
                                 )
                             }
                         }
-                        Thread.sleep(100);
+//                        Thread.sleep(100);
                         piece = diagramUpdater.getNextDiagramPiece(this, null);
                     }
                 } else {

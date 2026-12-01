@@ -181,7 +181,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         return skNode
     }
 
-    private def prepareProperties(KGraphElement element) {
+    private def void prepareProperties(KGraphElement element) {
         val renderingContextData = RenderingContextData.get(element)
         renderingContextData.setProperty(KlighdInternalProperties.ACTIVE, element.getProperty(KlighdProperties.SHOW))
         if (element instanceof KNode) {
