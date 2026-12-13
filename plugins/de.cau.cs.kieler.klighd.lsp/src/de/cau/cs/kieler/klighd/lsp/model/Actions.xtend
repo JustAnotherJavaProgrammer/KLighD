@@ -29,6 +29,8 @@ import org.eclipse.sprotty.SModelElement
 import org.eclipse.xtend.lib.annotations.Accessors
 import org.eclipse.xtend.lib.annotations.EqualsHashCode
 import org.eclipse.xtend.lib.annotations.ToString
+import de.cau.cs.kieler.klighd.lsp.utils.Rectangle
+import de.cau.cs.kieler.klighd.lsp.utils.Viewport
 
 /**
  * Sent from the server to the client to send a list of all available syntheses for the current model.
@@ -322,4 +324,26 @@ public class SetDiagramPieceAction implements ResponseAction {
     }
 }
 
-
+/**
+ * Sent from client to inform the server about its current viewport.
+ * 
+ * @author ldr
+ */
+@Accessors
+@EqualsHashCode
+@ToString(skipNulls = true)
+class PublishViewportAction implements Action {
+    public static val KIND = 'publishViewport'
+    String kind = KIND
+    
+    Viewport viewport;
+    
+    new() {}
+    new(Viewport viewport) {
+        this.viewport = viewport
+    }
+    
+    new(Consumer<PublishViewportAction> initializer) {
+        initializer.accept(this)
+    }
+}

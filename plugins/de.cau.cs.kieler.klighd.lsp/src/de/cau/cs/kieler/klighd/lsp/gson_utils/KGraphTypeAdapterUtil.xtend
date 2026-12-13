@@ -32,6 +32,7 @@ import java.awt.geom.Point2D
 import java.util.ServiceLoader
 import org.eclipse.emf.ecore.EObject
 import org.eclipse.sprotty.server.json.ActionTypeAdapter
+import de.cau.cs.kieler.klighd.lsp.model.PublishViewportAction
 
 /**
  * Static util class to configure needed gson type adapters for KGraph serialization.
@@ -61,7 +62,7 @@ class KGraphTypeAdapterUtil {
                 
                 // Incremental topdown actions
                 addActionKind(RequestDiagramPieceAction.KIND, RequestDiagramPieceAction)
-                
+                addActionKind(PublishViewportAction.KIND, PublishViewportAction)
                 
             ]
         )

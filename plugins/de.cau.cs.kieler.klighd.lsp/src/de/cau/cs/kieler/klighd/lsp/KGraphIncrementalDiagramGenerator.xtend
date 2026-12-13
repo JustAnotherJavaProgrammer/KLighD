@@ -71,6 +71,8 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
      */
     Queue<Pair<KGraphElement, SModelElement>> elementsToPostProcess
 
+    KGraphIncrementalDependencyTree dependencyTree
+
     /**
      * Creates a {@link ViewContext} containing the KGraph model for any {@link Object} model with a registered 
      * transformation in KLighD. 
@@ -101,11 +103,11 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
      *                        generated graph.
      * @param cancelIndicator Indicates, if the action requesting this translation has already been canceled.
      */
-    // NOTE: This is a temporary adapter function to serve externally like the existing toSGraph function
-    // but internally enable incremental building of the SGraph
-    // this will simulate a client requesting pieces, the next steps will be incremental support in both
-    // directions (client requests and further processing such as layout not done with this sgraph though)
-    // most importantly: communication between server and client should start using incremental data
+// NOTE: This is a temporary adapter function to serve externally like the existing toSGraph function
+// but internally enable incremental building of the SGraph
+// this will simulate a client requesting pieces, the next steps will be incremental support in both
+// directions (client requests and further processing such as layout not done with this sgraph though)
+// most importantly: communication between server and client should start using incremental data
     override SGraph toSGraph(KNode parentNode, String uri, CancelIndicator cancelIndicator) {
 
         kGraphToSModelElementMap = HashBiMap.create
@@ -114,6 +116,11 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         edgesToGenerate = new LinkedList
         elementsToPostProcess = new LinkedList
         childrenToProcess = new LinkedList
+
+        System.out.println(System.currentTimeMillis() + ": Server: Building dependency tree");
+        dependencyTree = new KGraphIncrementalDependencyTree(parentNode)
+        System.out.println(System.currentTimeMillis() + ": Server: Building dependency tree finished");
+
         // generate an SGraph root element around the translation of the parent KNode.
         diagramRoot = new SKGraph => [
             type = 'graph'
@@ -152,7 +159,6 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
             diagramRoot
     }
 
-    // TODO: need mechanisms to manipulate the queue in such a way to prioritize generating requested pieces
     /**
      * Function to request next part of the diagram. Should eventually support getting specific pieces if they are ready.
      */
@@ -266,14 +272,11 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         val filteredData = node.data.filter [
             KRendering.isAssignableFrom(it.class) || KRenderingLibrary.isAssignableFrom(it.class)
         ].toList
-
         nodeElement.data = node.data.filter[KRenderingLibrary.isAssignableFrom(it.class)].toList
 
         setProperties(nodeElement, node)
         KGraphMappingUtil.mapProperties(node, nodeElement)
-        findSpecialRenderings(filteredData)
-
-        // Populate the children of this node only if child nodes exist and the node should be drawn expanded.
+        findSpecialRenderings(filteredData) // Populate the children of this node only if child nodes exist and the node should be drawn expanded.
         var boolean isExpanded
         if (renderingContextData.hasProperty(SprottyProperties.EXPANDED)) {
             isExpanded = renderingContextData.getProperty(SprottyProperties.EXPANDED)
@@ -417,7 +420,9 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
                 } else {
                     currentRendering = renderings.head
                 }
-                switch (sModelElement.class) {
+                switch (sModelElement.
+
+class ) {
                     case SKEdge:
                         (sModelElement as SKEdge).data = #[currentRendering]
                     case SKPort:

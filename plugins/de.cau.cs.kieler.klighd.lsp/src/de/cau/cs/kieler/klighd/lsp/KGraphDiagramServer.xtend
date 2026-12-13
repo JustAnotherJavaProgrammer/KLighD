@@ -71,6 +71,7 @@ import org.eclipse.sprotty.UpdateModelAction
 import org.eclipse.sprotty.xtext.LanguageAwareDiagramServer
 import org.eclipse.xtend.lib.annotations.Accessors
 import org.eclipse.sprotty.SNode
+import de.cau.cs.kieler.klighd.lsp.model.PublishViewportAction
 
 /**
  * Diagram server extension adding functionality to special actions needed for handling KGraphs.
@@ -224,9 +225,9 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             val clientId = getClientId();
             if (clientId !== null && clientId.equals(message.getClientId())) {
                 val Action action = message.getAction();
-                if (action.getKind() === PerformActionAction.KIND) {
+                if (action.getKind === PerformActionAction.KIND) {
                     handle(action as PerformActionAction)
-                } else if (action.getKind() === SetSynthesisAction.KIND) {
+                } else if (action.getKind === SetSynthesisAction.KIND) {
                     handle(action as SetSynthesisAction)
                 } else if (action.getKind === CheckedImagesAction.KIND) {
                     handle(action as CheckedImagesAction)
@@ -238,6 +239,8 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
                     handle(action as RefreshLayoutAction)
                 } else if (action.getKind === RequestDiagramPieceAction.KIND) {
                     handle(action as RequestDiagramPieceAction)
+                } else if (action.getKind == PublishViewportAction.KIND) {
+                    handle(action as PublishViewportAction)
                 } else {
                     val handlerInstance = handlers.get(action.kind)
                     if (handlerInstance !== null) {
@@ -401,19 +404,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             if (diagramUpdater instanceof KGraphDiagramUpdater) {
                 var piece = diagramUpdater.getNextDiagramPiece(this, action)
                 if (piece !== null) {
-                    while (piece !== null) {
-                        dispatch(new SetDiagramPieceAction(piece))
-                        for (child : piece.children) {
-                            if (child instanceof SNode) {
-                                diagramUpdater.requestDiagramPiece(
-                                    this,
-                                    new RequestDiagramPieceAction(child.id)
-                                )
-                            }
-                        }
-//                        Thread.sleep(100);
-                        piece = diagramUpdater.getNextDiagramPiece(this, null);
-                    }
+                    dispatch(new SetDiagramPieceAction(piece))
                 } else {
                     dispatch(new RejectAction())
                 }
@@ -422,6 +413,9 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
                 throw new IllegalStateException("The diagramUpdater was not initialized correctly")
             }
         }
+    }
+
+    protected def handle(PublishViewportAction action) {
     }
 
     /**
