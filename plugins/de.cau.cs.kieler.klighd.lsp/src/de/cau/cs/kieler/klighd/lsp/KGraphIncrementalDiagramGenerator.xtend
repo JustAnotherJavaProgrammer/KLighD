@@ -64,7 +64,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
     /**
      * Queue of remaining child {@link Knode}s to process in breadth-first traversal to construct diagram.
      */
-    Queue<KNode> childrenToProcess
+    Queue<List<KGraphIncrementalDependencyTreeNode>> groupsToProcess
 
     /**
      * Queue of graph elements that still need to be post processed.
@@ -115,7 +115,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         idGen = new KGraphElementIdGenerator
         edgesToGenerate = new LinkedList
         elementsToPostProcess = new LinkedList
-        childrenToProcess = new LinkedList
+        groupsToProcess = new LinkedList
 
         System.out.println(System.currentTimeMillis() + ": Server: Building dependency tree");
         dependencyTree = new KGraphIncrementalDependencyTree(parentNode)
@@ -159,32 +159,75 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
             diagramRoot
     }
 
+    def getPieceForId(String id) {
+        val group = getGroupForId(id)
+        if (group !== null) {
+            return processGroup(group)
+        }
+    }
+
+    def enqueueId(String id) {
+        val group = getGroupForId(id)
+        if (group !== null) {
+            groupsToProcess.add(group)
+            return true;
+        }
+        return false;
+    }
+
+    private def getGroupForId(String id) {
+        val node = dependencyTree.getNodeById(this.idGen, id)
+        if (node !== null) {
+            return node.thisAndMissingDependencies
+        }
+    }
+
     /**
      * Function to request next part of the diagram. Should eventually support getting specific pieces if they are ready.
      */
     def SModelElement getNextDiagramPiece() {
-        if (childrenToProcess.peek() !== null) {
-            return processNextElement()
+        if (groupsToProcess.peek() !== null) {
+            return processNextGroup()
         }
     }
 
-    def boolean nodeChildrenAllProcessed(KGraphElement node) {
-        for (child : childrenToProcess) {
-            if (child.parent.equals(node)) {
-                return false
+//    def boolean nodeChildrenAllProcessed(KGraphElement node) {
+//        for (child : node.children) {
+//            if (child.parent.equals(node)) {
+//                return false
+//            }
+//        }
+//        return true
+//    }
+    private def SModelElement processNextGroup() {
+        val group = groupsToProcess.remove()
+        return processGroup(group)
+    }
+
+    private def processGroup(List<KGraphIncrementalDependencyTreeNode> group) {
+        if (group.empty) {
+            return null;
+        }
+        if (group.size === 1 && group.first.marked) {
+            return kGraphToSModelElementMap.get(group.first.element)
+        }
+        for (node : group.filter[it.element instanceof KNode]) {
+            // Marked nodes have most certainly already been processed, so we skip them.
+            if (!node.marked) {
+                val graphNode = node.element as KNode
+                // get parent node to add children to
+                val skNode = kGraphToSModelElementMap.get(graphNode.parent)
+
+                val nodesAndEdges = incrementalCreateNodesAndPrepareEdges(graphNode, skNode)
+                if (skNode !== null) {
+                    skNode.children.addAll(nodesAndEdges)
+                }
             }
         }
-        return true
-    }
 
-    private def SModelElement processNextElement() {
-        val node = childrenToProcess.remove()
-        // get parent node to add children to
-        val skNode = kGraphToSModelElementMap.get(node.parent)
-
-        skNode.children.addAll(incrementalCreateNodesAndPrepareEdges(node, skNode))
         incrementalPostProcess()
-        return skNode
+        KGraphIncrementalDependencyTreeNode.markAll(group)
+        return kGraphToSModelElementMap.get(group.first.element)
     }
 
     private def void prepareProperties(KGraphElement element) {
@@ -290,7 +333,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         if ((!node.children.empty) && isExpanded) {
             renderingContextData.setProperty(KlighdInternalProperties.POPULATED, true)
 //            nodeElement.children.addAll(createNodesAndPrepareEdges(node.children, nodeElement))
-            childrenToProcess.addAll(node.children)
+//            childrenToProcess.addAll(node.children)
         } else {
             renderingContextData.setProperty(KlighdInternalProperties.POPULATED, false)
         }

@@ -30,6 +30,7 @@ import org.eclipse.elk.core.options.CoreOptions
 import java.util.LinkedList
 import java.util.List
 import java.util.Collection
+import de.cau.cs.kieler.klighd.lsp.utils.KGraphElementIdGenerator
 
 /**
  * Graph structure for storing dependencies between {@link KGraphElement}s
@@ -63,11 +64,18 @@ class KGraphIncrementalDependencyTree extends KGraphIncrementalDependencyTreeNod
     }
 
     def getNodeForElement(KGraphElement element) {
+        if (element === null) {
+            return null;
+        }
         var node = getAllNodes.get(element)
         if (node === null) {
             node = new KGraphIncrementalDependencyTreeNode(element, this)
         }
         return node;
+    }
+
+    def getNodeById(KGraphElementIdGenerator idGen, String id) {
+        return getAllNodes.values.findFirst[idGen.getId(it.element) == id]
     }
 
     private def getAllNodes() {
@@ -144,7 +152,7 @@ class KGraphIncrementalDependencyTreeNode {
         } else if (element instanceof KLabel) {
             dependencies.add(element.parent)
         }
-        return dependencies.map[root.getNodeForElement(it)].toSet()
+        return dependencies.filter[it !== null].map[root.getNodeForElement(it)].toSet()
     }
 
     /**

@@ -40,64 +40,31 @@ class KGraphDiagramPieceRequestManager {
     @Accessors(PUBLIC_GETTER)
     KGraphIncrementalDiagramGenerator diagramGenerator
 
-    /**
-     * Queue used for remembering which pieces have been requested until they are ready to be sent.
-     */
-    Queue<RequestDiagramPieceAction> requests
-
     new(KGraphIncrementalDiagramGenerator diagramGenerator) {
         this.diagramGenerator = diagramGenerator
-        this.requests = new LinkedList
     }
 
     /**
      * For each received request some diagram piece shall be returned.
      */
     def processRequest(RequestDiagramPieceAction request) {
-        this.requestDiagramPiece(request)
-        return this.nextDiagramPiece()
+//        this.requestDiagramPiece(request)
+//        return this.nextDiagramPiece()
+          return diagramGenerator.getPieceForId(request.modelElementId)
     }
 
     /**
      * Add a request action to the internal queue for processing.
      */
     protected def requestDiagramPiece(RequestDiagramPieceAction request) {
-        this.requests.add(request)
+        diagramGenerator.enqueueId(request.modelElementId)
     }
 
     /**
      * Retrieves the next available diagram piece with stubs as children.
      */
     protected def SModelElement nextDiagramPiece() {
-        if (requests.empty) {
-            return null;
-        }
-        val request = requests.remove()
-        // If diagram piece has previously been generated, get it
-        // additionally there must be no children left in the childrenToProcess Queue whose parent 
-        // is the one being requested, because only after they have been processed do their stubs exist
-        // and only then can the client ask for them
-        var generateNextFirst = false
-        if (diagramGenerator.idToKGraphElementMap.containsKey(request.modelElementId)) {
-            val kGraphElement = diagramGenerator.idToKGraphElementMap.get(request.modelElementId)
-
-            if (diagramGenerator.nodeChildrenAllProcessed(kGraphElement)) {
-                val sModelElement = diagramGenerator.KGraphToSModelElementMap.get(kGraphElement)
-                return copyAndTrimChildren(sModelElement)
-            } else {
-                generateNextFirst = true
-            }
-        } else {
-            generateNextFirst = true
-        }
-        if (generateNextFirst) {
-            // put request to back of queue
-            requests.add(request)
-            // Generate another piece
-            diagramGenerator.getNextDiagramPiece
-            // Try serving next request in queue
-            return this.nextDiagramPiece()
-        }
+        return copyAndTrimChildren(diagramGenerator.nextDiagramPiece)
     }
 
     /**

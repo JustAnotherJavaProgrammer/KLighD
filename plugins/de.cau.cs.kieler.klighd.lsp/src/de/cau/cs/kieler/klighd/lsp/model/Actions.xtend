@@ -312,6 +312,7 @@ public class SetDiagramPieceAction implements ResponseAction {
     String kind = KIND
     
     SModelElement diagramPiece
+    String parentId
     String responseId
     
     new() {}
@@ -321,6 +322,11 @@ public class SetDiagramPieceAction implements ResponseAction {
     
     new(SModelElement diagramPiece) {
         this.diagramPiece = diagramPiece
+    }
+    
+    new(SModelElement diagramPiece, String parentId) {
+        this.diagramPiece = diagramPiece
+        this.parentId = parentId
     }
 }
 
