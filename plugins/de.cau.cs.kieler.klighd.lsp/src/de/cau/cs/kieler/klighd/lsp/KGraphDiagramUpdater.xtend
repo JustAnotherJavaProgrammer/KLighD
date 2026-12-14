@@ -457,6 +457,7 @@ class KGraphDiagramUpdater extends DiagramUpdater {
      * Gets the next diagram piece requested by the client.
      */
     def SModelElement getNextDiagramPiece(KGraphDiagramServer server, RequestDiagramPieceAction request) {
+        // TODO: rework this
         synchronized (diagramState) {
             val requestManager = diagramState.getDiagramPieceRequestManager(server.sourceUri)
             val diagramGenerator = requestManager.diagramGenerator

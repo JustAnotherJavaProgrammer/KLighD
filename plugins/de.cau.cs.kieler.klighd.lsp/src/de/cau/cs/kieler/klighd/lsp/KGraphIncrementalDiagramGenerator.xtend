@@ -330,6 +330,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
 
         nodeElement.children.addAll(createPorts(node.ports))
         nodeElement.children.addAll(createLabels(node.labels))
+        // TODO: Check for and fix issues with collapsed (non-expanded) elements in the new implementation
         if ((!node.children.empty) && isExpanded) {
             renderingContextData.setProperty(KlighdInternalProperties.POPULATED, true)
 //            nodeElement.children.addAll(createNodesAndPrepareEdges(node.children, nodeElement))
