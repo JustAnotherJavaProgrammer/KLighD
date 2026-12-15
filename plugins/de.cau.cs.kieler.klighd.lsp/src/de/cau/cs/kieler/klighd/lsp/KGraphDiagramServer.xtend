@@ -404,8 +404,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             if (diagramUpdater instanceof KGraphDiagramUpdater) {
                 var piece = diagramUpdater.getNextDiagramPiece(this, action)
                 if (piece !== null) {
-                    // TODO: Include parent ID if possible
-                    dispatch(new SetDiagramPieceAction(piece))
+                    dispatch(new SetDiagramPieceAction(piece.key, piece.value))
                 } else {
                     dispatch(new RejectAction())
                 }

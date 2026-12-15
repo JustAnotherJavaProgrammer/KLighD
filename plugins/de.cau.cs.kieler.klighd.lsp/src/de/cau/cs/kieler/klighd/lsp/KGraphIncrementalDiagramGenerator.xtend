@@ -53,6 +53,8 @@ import org.eclipse.sprotty.SNode
 import org.eclipse.sprotty.SPort
 import org.eclipse.xtext.util.CancelIndicator
 import de.cau.cs.kieler.klighd.lsp.utils.KGraphMappingUtil
+import com.google.common.collect.BiMap
+import org.eclipse.xtend.lib.annotations.Accessors
 
 /**
  * A breadth-first implementation of {@link KGraphDiagramGenerator}. Breadth-first traversal allows
@@ -60,6 +62,9 @@ import de.cau.cs.kieler.klighd.lsp.utils.KGraphMappingUtil
  * @author mka
  */
 class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
+
+    @Accessors(PUBLIC_GETTER)
+    protected var BiMap<KGraphElement, SModelElement> pairsToMapLayout
 
     /**
      * Queue of remaining child {@link Knode}s to process in breadth-first traversal to construct diagram.
@@ -111,6 +116,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
     override SGraph toSGraph(KNode parentNode, String uri, CancelIndicator cancelIndicator) {
 
         kGraphToSModelElementMap = HashBiMap.create
+        pairsToMapLayout = HashBiMap.create
         images = new HashSet
         idGen = new KGraphElementIdGenerator
         edgesToGenerate = new LinkedList
@@ -186,8 +192,11 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
      * Function to request next part of the diagram. Should eventually support getting specific pieces if they are ready.
      */
     def SModelElement getNextDiagramPiece() {
-        if (groupsToProcess.peek() !== null) {
-            return processNextGroup()
+        while (groupsToProcess.peek() !== null) {
+            val processingResult = processNextGroup()
+            if (processingResult !== null) {
+                return processNextGroup()
+            }
         }
     }
 
@@ -277,6 +286,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         val SNode nodeElement = incrementalGenerateNode(node)
         nodeAndEdgeElements.add(nodeElement)
         kGraphToSModelElementMap.put(node, nodeElement)
+        pairsToMapLayout.put(node, nodeElement)
         elementsToPostProcess.add(new Pair(node, nodeElement))
 
         // Add all edges in a list to be generated later, as they need their source and target nodes or ports
@@ -364,6 +374,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
                 if (edgeElement !== null) {
                     parent.add(edgeElement)
                     kGraphToSModelElementMap.put(edge, edgeElement)
+                    pairsToMapLayout.put(edge, edgeElement)
                     elementsToPostProcess.add(new Pair(edge, edgeElement))
                 }
             } else {
@@ -384,6 +395,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
             val SPort portElement = generatePort(port)
             portElements.add(portElement)
             kGraphToSModelElementMap.put(port, portElement)
+            pairsToMapLayout.put(port, portElement)
             elementsToPostProcess.add(new Pair(port, portElement))
         }
         return portElements
@@ -399,6 +411,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
             val SLabel labelElement = generateLabel(label)
             labelElements.add(labelElement)
             kGraphToSModelElementMap.put(label, labelElement)
+            pairsToMapLayout.put(label, labelElement)
             elementsToPostProcess.add(new Pair(label, labelElement))
         }
         return labelElements

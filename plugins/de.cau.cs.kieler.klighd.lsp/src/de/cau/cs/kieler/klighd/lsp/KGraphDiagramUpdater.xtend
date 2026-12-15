@@ -448,37 +448,33 @@ class KGraphDiagramUpdater extends DiagramUpdater {
         updateDiagrams(uris)
     }
 
-    def requestDiagramPiece(KGraphDiagramServer server, RequestDiagramPieceAction request) {
-        val requestManager = diagramState.getDiagramPieceRequestManager(server.sourceUri)
-        requestManager.requestDiagramPiece(request)
-    }
-
     /**
      * Gets the next diagram piece requested by the client.
      */
-    def SModelElement getNextDiagramPiece(KGraphDiagramServer server, RequestDiagramPieceAction request) {
-        // TODO: rework this
+    def Pair<SModelElement, String> getNextDiagramPiece(KGraphDiagramServer server, RequestDiagramPieceAction request) {
         synchronized (diagramState) {
             val requestManager = diagramState.getDiagramPieceRequestManager(server.sourceUri)
             val diagramGenerator = requestManager.diagramGenerator
-            val piece = if (request === null)
-                    requestManager.nextDiagramPiece
-                else
-                    requestManager.processRequest(request)
-            if(piece === null)
+            val piece = if(request !== null) requestManager.processRequest(request)
+            if (piece === null)
                 return null;
 
-            // TODO: diagram state now contains redundant info, because through the request manager and the generator
-            // stuff is stored twice
             diagramState.putKGraphToSModelElementMap(server.sourceUri, diagramGenerator.getKGraphToSModelElementMap)
             diagramState.putIdToKGraphElementMap(server.sourceUri, diagramGenerator.idToKGraphElementMap)
             diagramState.putImageData(server.sourceUri, diagramGenerator.images)
+            
             // map layout info onto new piece
-            // TODO: don't actually need to do this on everything every time, should be replaced by method to map only to 
-            // elements which haven't yet received their info
-            KGraphMappingUtil.mapLayout(diagramState.getKGraphToSModelElementMap(server.sourceUri))
+            KGraphMappingUtil.mapLayout(diagramGenerator.pairsToMapLayout)
+            diagramGenerator.pairsToMapLayout.clear()
 
-            return piece
+            val kGraphElement = diagramState.getKGraphToSModelElementMap(server.sourceUri).inverse.get(piece)
+            if (kGraphElement instanceof KNode) {
+                val parentId = diagramState.getKGraphToSModelElementMap(server.sourceUri).get(
+                    (kGraphElement as KNode).parent).id
+                return piece -> parentId
+            }
+
+            return piece -> null
         }
 
     }
