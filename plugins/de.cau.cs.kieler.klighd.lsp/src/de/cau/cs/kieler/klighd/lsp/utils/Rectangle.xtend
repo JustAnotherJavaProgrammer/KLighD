@@ -50,19 +50,19 @@ class Rectangle {
     new(Point topLeft, Point bottomRight, double xOffset, double yOffset, double scale) {
         this(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y, xOffset, yOffset, scale)
     }
-    
+
     def getX() {
         return x;
     }
-    
+
     def getY() {
         return y;
     }
-    
+
     def getWidth() {
         return width;
     }
-    
+
     def getHeight() {
         return height;
     }
@@ -190,11 +190,22 @@ class Rectangle {
         for (r : rects) {
             minX = Math.min(minX, r.topLeft.x)
             minY = Math.min(minY, r.topLeft.y)
-            maxX = Math.min(maxX, r.bottomRight.x)
-            maxY = Math.min(maxY, r.bottomRight.y)
+            maxX = Math.max(maxX, r.bottomRight.x)
+            maxY = Math.max(maxY, r.bottomRight.y)
         }
 
         return new Rectangle(new Point(minX, minY), new Point(maxX, maxY), xOffset, yOffset, scale)
+    }
+
+    override toString() {
+        return '''
+Rectangle (
+    x=«x»
+    y=«y»
+    width=«width»
+    height=«height»
+)
+'''
     }
 
 }

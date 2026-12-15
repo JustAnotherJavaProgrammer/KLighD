@@ -13,6 +13,7 @@
 package de.cau.cs.kieler.klighd.lsp.utils
 
 import de.cau.cs.kieler.klighd.lsp.utils.Rectangle
+import com.google.gson.annotations.SerializedName
 
 /**
  * Represents the viewport of the client
@@ -22,7 +23,7 @@ import de.cau.cs.kieler.klighd.lsp.utils.Rectangle
  */
 class Viewport extends Rectangle {
     
-    double zoomLevel;
+    @SerializedName(value="zoom", alternate=#["zoomLevel"]) double zoomLevel;
     
     new(double x, double y, double width, double height, double zoomLevel) {
         super(x, y, width, height)

@@ -402,7 +402,7 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
             // TODO: handle images incrementally
             val diagramUpdater = diagramLanguageServer.diagramUpdater
             if (diagramUpdater instanceof KGraphDiagramUpdater) {
-                var piece = diagramUpdater.getNextDiagramPiece(this, action)
+                var piece = diagramUpdater.getDiagramPiece(this, action)
                 if (piece !== null) {
                     dispatch(new SetDiagramPieceAction(piece.key, piece.value))
                 } else {
@@ -416,6 +416,25 @@ class KGraphDiagramServer extends LanguageAwareDiagramServer {
     }
 
     protected def handle(PublishViewportAction action) {
+        synchronized (diagramState) {
+            if (diagramState.getDiagramPieceRequestManager(this.sourceUri) === null) {
+                // can't handle these requests if we are using recursive generation method
+                dispatch(new RejectAction())
+                return
+            }
+            // TODO: handle images incrementally
+            val diagramUpdater = diagramLanguageServer.diagramUpdater
+            if (diagramUpdater instanceof KGraphDiagramUpdater) {
+                diagramUpdater.requestViewport(this, action)
+                var piece = diagramUpdater.getNextGroup(this)
+                while (piece !== null) {
+                    dispatch(new SetDiagramPieceAction(piece.key, piece.value))
+                    piece = diagramUpdater.getNextGroup(this)
+                }
+            } else {
+                throw new IllegalStateException("The diagramUpdater was not initialized correctly")
+            }
+        }
     }
 
     /**

@@ -48,6 +48,9 @@ import org.eclipse.sprotty.xtext.LanguageAwareDiagramServer
 import org.eclipse.sprotty.xtext.ls.DiagramLanguageServer
 import org.eclipse.sprotty.xtext.ls.DiagramUpdater
 import org.eclipse.xtext.util.CancelIndicator
+import de.cau.cs.kieler.klighd.kgraph.KGraphElement
+import com.google.common.collect.BiMap
+import de.cau.cs.kieler.klighd.lsp.model.PublishViewportAction
 
 /**
  * Connection between {@link IDiagramServer} and the {@link DiagramLanguageServer}. With this singleton diagram updater,
@@ -451,7 +454,7 @@ class KGraphDiagramUpdater extends DiagramUpdater {
     /**
      * Gets the next diagram piece requested by the client.
      */
-    def Pair<SModelElement, String> getNextDiagramPiece(KGraphDiagramServer server, RequestDiagramPieceAction request) {
+    def Pair<SModelElement, String> getDiagramPiece(KGraphDiagramServer server, RequestDiagramPieceAction request) {
         synchronized (diagramState) {
             val requestManager = diagramState.getDiagramPieceRequestManager(server.sourceUri)
             val diagramGenerator = requestManager.diagramGenerator
@@ -462,21 +465,47 @@ class KGraphDiagramUpdater extends DiagramUpdater {
             diagramState.putKGraphToSModelElementMap(server.sourceUri, diagramGenerator.getKGraphToSModelElementMap)
             diagramState.putIdToKGraphElementMap(server.sourceUri, diagramGenerator.idToKGraphElementMap)
             diagramState.putImageData(server.sourceUri, diagramGenerator.images)
-            
+
             // map layout info onto new piece
             KGraphMappingUtil.mapLayout(diagramGenerator.pairsToMapLayout)
             diagramGenerator.pairsToMapLayout.clear()
 
-            val kGraphElement = diagramState.getKGraphToSModelElementMap(server.sourceUri).inverse.get(piece)
-            if (kGraphElement instanceof KNode) {
-                val parentId = diagramState.getKGraphToSModelElementMap(server.sourceUri).get(
-                    (kGraphElement as KNode).parent).id
-                return piece -> parentId
-            }
-
-            return piece -> null
+            return piece -> getParentId(diagramState.getKGraphToSModelElementMap(server.sourceUri), piece)
         }
+    }
 
+    def requestViewport(KGraphDiagramServer server, PublishViewportAction request) {
+        synchronized (diagramState) {
+            val requestManager = diagramState.getDiagramPieceRequestManager(server.sourceUri)
+            requestManager.processRequest(request)
+        }
+    }
+
+    def Pair<SModelElement, String> getNextGroup(KGraphDiagramServer server) {
+        synchronized (diagramState) {
+            val requestManager = diagramState.getDiagramPieceRequestManager(server.sourceUri)
+            val diagramGenerator = requestManager.diagramGenerator
+            val piece = requestManager.nextDiagramPiece
+            if (piece === null)
+                return null;
+
+            diagramState.putKGraphToSModelElementMap(server.sourceUri, diagramGenerator.getKGraphToSModelElementMap)
+            diagramState.putIdToKGraphElementMap(server.sourceUri, diagramGenerator.idToKGraphElementMap)
+            diagramState.putImageData(server.sourceUri, diagramGenerator.images)
+
+            // map layout info onto new piece
+            KGraphMappingUtil.mapLayout(diagramGenerator.pairsToMapLayout)
+            diagramGenerator.pairsToMapLayout.clear()
+
+            return piece -> getParentId(diagramState.getKGraphToSModelElementMap(server.sourceUri), piece)
+        }
+    }
+
+    private def getParentId(BiMap<KGraphElement, SModelElement> kGraphToSModelElementMap, SModelElement element) {
+        val kGraphElement = kGraphToSModelElementMap.inverse.get(element)
+        if (kGraphElement?.eContainer !== null && kGraphElement.eContainer instanceof KGraphElement) {
+            return kGraphToSModelElementMap.get(kGraphElement.eContainer)?.id
+        }
     }
 
 }

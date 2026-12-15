@@ -206,7 +206,7 @@ class KGraphIncrementalDependencyTreeNode {
 
     protected def calculateOwnBounds() {
         // Recursive offset calculation
-        var EObject container = element.eContainer
+        var EObject container = element
         var double xOffset = 0.0;
         var double yOffset = 0.0;
         var double scale = 1.0;
@@ -220,6 +220,8 @@ class KGraphIncrementalDependencyTreeNode {
                 scale *= localScale
             } else if (container instanceof KEdgeLayout) {
                 scale *= container.getProperty(CoreOptions.TOPDOWN_SCALE_FACTOR)
+                xOffset *= container.getProperty(CoreOptions.TOPDOWN_SCALE_FACTOR)
+                yOffset *= container.getProperty(CoreOptions.TOPDOWN_SCALE_FACTOR)
             // Inherit offsets from container
             } else {
                 throw new IllegalStateException("Recursive offset calculation not supported for " +
@@ -229,7 +231,7 @@ class KGraphIncrementalDependencyTreeNode {
         }
         if (element instanceof KShapeLayout) { // Nodes, Ports, Labels
             scale *= element.getProperty(CoreOptions.TOPDOWN_SCALE_FACTOR)
-            internalOwnBounds = new Rectangle(element.xpos, element.ypos, element.width, element.height)
+            internalOwnBounds = new Rectangle(xOffset, yOffset, element.width, element.height)
         } else if (element instanceof KEdgeLayout) { // Edges
             scale *= element.getProperty(CoreOptions.TOPDOWN_SCALE_FACTOR)
             val availablePoints = new ArrayList<KPoint>(element.bendPoints)
@@ -266,7 +268,7 @@ class KGraphIncrementalDependencyTreeNode {
      * ignoring marked Nodes
      */
     def getAllWithin(Rectangle bounds, double minSize) {
-        val allWithin = new ArrayList<KGraphElement>
+        val allWithin = new ArrayList<KGraphIncrementalDependencyTreeNode>
         getAllWithin(bounds, minSize, allWithin)
         // Remove all duplicates only keeping the last occurrence of each element
         val immutableResult = allWithin.reversed.stream.distinct.toList.reversed
@@ -275,14 +277,14 @@ class KGraphIncrementalDependencyTreeNode {
         return allWithin
     }
 
-    private def void getAllWithin(Rectangle bounds, double minSize, List<KGraphElement> accumulator) {
+    private def void getAllWithin(Rectangle bounds, double minSize, List<KGraphIncrementalDependencyTreeNode> accumulator) {
 //        if (!marked && ownBounds.intersects(bounds) && ownBounds.isAtLeast(minSize)) {
 //        if (!marked && this.bounds.intersects(bounds) && this.bounds.isAtLeast(minSize)) {
 //            accumulator.add(this.element)
 //        }
         if (this.bounds.intersects(bounds) && this.bounds.isAtLeast(minSize)) {
             if (!marked) {
-                accumulator.add(this.element)
+                accumulator.add(this)
             }
             // Don't go deeper for edges
 //            if (!(element instanceof KEdgeLayout)) {

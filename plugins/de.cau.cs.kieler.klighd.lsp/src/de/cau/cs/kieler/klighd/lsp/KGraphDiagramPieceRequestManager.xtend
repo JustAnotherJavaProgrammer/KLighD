@@ -21,10 +21,9 @@ import de.cau.cs.kieler.klighd.lsp.model.SKEdge
 import de.cau.cs.kieler.klighd.lsp.model.SKLabel
 import de.cau.cs.kieler.klighd.lsp.model.SKNode
 import de.cau.cs.kieler.klighd.lsp.model.SKPort
-import java.util.LinkedList
-import java.util.Queue
 import org.eclipse.sprotty.SModelElement
 import org.eclipse.xtend.lib.annotations.Accessors
+import de.cau.cs.kieler.klighd.lsp.model.PublishViewportAction
 
 /**
  * Class to keep track of incoming piece requests and responsible for managing the piece generation, ensuring the 
@@ -65,6 +64,10 @@ class KGraphDiagramPieceRequestManager {
      */
     protected def SModelElement nextDiagramPiece() {
         return copyAndTrimChildren(diagramGenerator.nextDiagramPiece)
+    }
+    
+    def processRequest(PublishViewportAction request) {
+        diagramGenerator.enqueueViewport(request.viewport, 10.0)
     }
 
     /**

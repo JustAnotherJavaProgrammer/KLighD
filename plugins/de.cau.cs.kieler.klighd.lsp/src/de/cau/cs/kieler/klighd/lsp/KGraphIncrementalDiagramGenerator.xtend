@@ -55,6 +55,7 @@ import org.eclipse.xtext.util.CancelIndicator
 import de.cau.cs.kieler.klighd.lsp.utils.KGraphMappingUtil
 import com.google.common.collect.BiMap
 import org.eclipse.xtend.lib.annotations.Accessors
+import de.cau.cs.kieler.klighd.lsp.utils.Viewport
 
 /**
  * A breadth-first implementation of {@link KGraphDiagramGenerator}. Breadth-first traversal allows
@@ -188,6 +189,16 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         }
     }
 
+    def enqueueViewport(Viewport v, double minSize) {
+        val modelMinSize = minSize / v.zoom
+        val toProcess = dependencyTree.getAllWithin(v, modelMinSize)
+        val roots = KGraphIncrementalDependencyTreeNode.determineRoots(
+            toProcess
+        )
+        val groups = KGraphIncrementalDependencyTreeNode.groupByRoot(roots, toProcess)
+        groupsToProcess.addAll(groups)
+    }
+
     /**
      * Function to request next part of the diagram. Should eventually support getting specific pieces if they are ready.
      */
@@ -195,7 +206,7 @@ class KGraphIncrementalDiagramGenerator extends KGraphDiagramGenerator {
         while (groupsToProcess.peek() !== null) {
             val processingResult = processNextGroup()
             if (processingResult !== null) {
-                return processNextGroup()
+                return processingResult
             }
         }
     }
